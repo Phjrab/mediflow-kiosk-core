@@ -173,6 +173,16 @@ class ScreeningExamTest(unittest.TestCase):
                 self.assertNotRegex(reply,r'[%％]|프로|확실합니다')
                 self.assertIn(label,reply)
 
+    def test_skin_referral_and_reported_symptom_are_distinct_from_model_findings(self):
+        ref = self.save(self.survey(), self.entry('흑색점'))
+        doc = exam.current(**args(ref))
+        ctx = exam.evidence(doc)
+        ctx['findings'][0]['reported']['symptoms'] = ['가려움']
+        actual = '피부 검사 결과는 흑색점과 가려움이 확인되었습니다. 안과 전문가와 상담하는 것을 추천드립니다.'
+        valid = '변화가 있는지 기록하고 피부과에서 확인해 보세요.'
+        text = guidance.supported_guidance(actual + ' ' + valid, ctx, '이번 검사 결과가 무엇인가요?')
+        self.assertEqual(text, valid)
+
     def test_mismatched_label_and_eye_reset(self):
         with self.assertRaises(ValueError):
             exam.photo_entry('skin',{'model_id':'skin-v1','scores':{},'top_class':'흑색점'},self.img.getvalue(),'camera')
