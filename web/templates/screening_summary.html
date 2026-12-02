@@ -23,14 +23,9 @@
         .report-tools p { flex:1; color:var(--sub); margin:0; }
         .report-tools a.btn { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
         .report-tools [hidden] { display:none !important; }
-        #report-frame { width:100%; height:clamp(420px,62vh,760px); border:1px solid var(--border); border-radius:8px; margin-bottom:20px; }
-        .summary-list { display: grid; gap: 12px; }
-        .summary-row { min-height: 112px; display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-        .modality { font-size: 1.25rem; font-weight: 700; }
-        .description { color: var(--sub); line-height: 1.55; }
-        .status { min-width: 104px; padding: 8px 12px; border-radius: 6px; text-align: center; font-size: var(--mf-type-support); font-weight: 700; }
-        .status.ready { color: var(--success); background: var(--success-soft); }
-        .status.pending { color: var(--warning); background: var(--warning-soft); }
+        #report-content { display:block; margin: 18px auto; }
+        #report-print-frame { position: fixed; width: 1px; height: 1px; inset: auto auto 0 -2px; border: 0; pointer-events:none; }
+        .report-tools button[hidden] { display:none; }
         .notice { margin-top: 20px; padding: 17px 20px; border-left: 4px solid var(--primary); background: var(--surface); color: var(--sub); line-height: 1.55; }
         footer { margin-top: auto; padding-top: 28px; display: flex; justify-content: space-between; align-items: center; gap: 14px; }
         .btn { min-height: 52px; padding: 0 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700; cursor: pointer; }
@@ -39,9 +34,6 @@
             body { width: 100%; min-height: 100vh; }
             .page { min-height: 100vh; padding: 24px 14px 28px; }
             h1 { font-size: 1.85rem; }
-            .summary-row { min-height: 0; grid-template-columns: 1fr auto; gap: 9px 14px; padding: 17px 15px; }
-            .description { grid-column: 1 / -1; grid-row: 2; }
-            .status { min-width: 96px; }
             footer { align-items: stretch; flex-direction: column; }
             .btn { width: 100%; }
         }
@@ -63,12 +55,14 @@
                 <p id="report-state" role="status">이번 검사 보고서를 준비하고 있습니다.</p>
                 <a id="eye-report" class="btn" href="/report" hidden>기존 안구 상세 보고서</a>
                 <a id="save-pdf" class="btn" download="MediFlow-검사보고서.pdf" hidden>PDF 저장</a>
+                <button type="button" id="print-report" class="btn" hidden>Print</button>
                 <button type="button" id="retry-pdf" class="btn" hidden>다시 불러오기</button>
             </div>
-            <iframe id="report-frame" title="이번 검사 PDF 보고서" hidden></iframe>
+            <div id="report-content" aria-label="이번 검사 보고서 본문"></div>
+            <iframe id="report-print-frame" title="보고서 인쇄 문서" tabindex="-1" aria-hidden="true"></iframe>
         </section>
 
-        <section id="summary-list" class="summary-list" aria-label="통합 검사 결과"></section>
+
         <div class="notice">이 결과는 건강 상태 스크리닝 및 의료 의사결정 보조용입니다. 증상이 지속되거나 악화되면 의료 전문가의 진료를 받으세요.</div>
 
         <footer>
@@ -80,133 +74,15 @@
     <script src="/static/js/screening-flow.js"></script>
     <script>
         const plan = ScreeningFlow.getPlan();
-        const completed = ScreeningFlow.getCompleted();
+
         if (!plan.length) location.replace('/screening');
-
-        function stored(key) {
-            try { return JSON.parse(sessionStorage.getItem(key)); }
-            catch { return null; }
-        }
-
-        function currentEntries() {
-            const survey = stored('screening_survey') || {};
-            const entries = [];
-            for (const modality of plan.filter(id => completed.includes(id))) {
-                const eye = modality === 'eye';
-                if (eye && sessionStorage.getItem('screening_result_eye_status') !== 'ready') continue;
-                const result = stored(eye ? 'bilateral_analysis' : 'screening_prediction_' + modality);
-                if (!result || (eye ? !result.left_eye && !result.right_eye : result.modality !== modality)) continue;
-                const entry = {
-                    modality,
-                    source: sessionStorage.getItem('screening_capture_source_' + modality),
-                    image: sessionStorage.getItem(eye ? 'bilateral_capture' : 'screening_capture_' + modality),
-                    symptoms: survey[modality]?.symptoms,
-                    result: {model_id: result.model_id, scores: result.scores}
-                };
-                if (eye) {
-                    entry.eye_images = {left_eye: sessionStorage.getItem('eye_photo_L'), right_eye: sessionStorage.getItem('eye_photo_R')};
-                    if (entry.eye_images.left_eye || entry.eye_images.right_eye) entry.image = null;
-                    entry.result = {guide: {summary: result.guide?.summary}};
-                    for (const side of ['left_eye', 'right_eye']) {
-                        const data = result[side];
-                        if (data) entry.result[side] = {disease: data.disease, confidence: data.confidence, class: data.class, disease_class: data.disease_class};
-                    }
-                }
-                entries.push(entry);
-            }
-            return entries;
-        }
-
-        function currentChatResult() {
-            const context = {};
-            for (const entry of currentEntries()) {
-                if (entry.modality === 'eye') {
-                    for (const side of ['left_eye', 'right_eye']) {
-                        if (entry.result[side]) context[side] = entry.result[side];
-                    }
-                } else {
-                    context[entry.modality] = entry.result;
-                }
-            }
-            return context;
-        }
-
-        async function showReport() {
-            const entries = currentEntries();
-            const status = document.getElementById('report-state');
-            const retry = document.getElementById('retry-pdf');
-            retry.hidden = true;
-            document.getElementById('eye-report').hidden = !entries.some(entry => entry.modality === 'eye');
-            if (!entries.length) {
-                status.textContent = '이번 검사에서 보고서에 표시할 분석 결과가 없습니다.';
-                return;
-            }
-            try {
-                const survey = stored('screening_survey') || {};
-                const profile = {user_id: sessionStorage.getItem('user_id'), age: survey.age, gender: survey.gender};
-                const response = await fetch('/api/screening/report.pdf', {
-                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({entries, profile})
-                });
-                if (!response.ok) throw new Error();
-                const url = URL.createObjectURL(await response.blob());
-                const frame = document.getElementById('report-frame');
-                frame.src = url + '#toolbar=0&navpanes=0&view=FitH';
-                frame.hidden = false;
-                const link = document.getElementById('save-pdf');
-                link.href = url;
-                link.hidden = false;
-                status.textContent = entries.map(entry => ScreeningFlow.LABELS[entry.modality]).join(' · ') + ' 검사 결과';
-            } catch {
-                status.textContent = 'PDF를 열지 못했습니다. 다시 불러와 주세요.';
-                retry.hidden = false;
-            }
-        }
-        document.getElementById('retry-pdf').addEventListener('click', showReport);
-        showReport();
-
-        function descriptionFor(modality, done) {
-            if (!done) return '검사가 완료되지 않았습니다.';
-            if (modality.id === 'eye') {
-                return sessionStorage.getItem('screening_result_eye_status') === 'ready'
-                    ? '기존 안구 AI 분석 결과와 리포트에서 상세 내용을 확인할 수 있습니다.'
-                    : '안구 검사 단계는 종료되었지만 사용할 수 있는 분석 데이터가 없습니다.';
-            }
-            const prediction = JSON.parse(sessionStorage.getItem(`screening_prediction_${modality.id}`) || 'null');
-            return prediction ? prediction.model_name + ' · 최고 점수 항목 ' + prediction.top_class : '저장된 분류 결과가 없습니다.';
-        }
-
-        ScreeningFlow.getConfig().then((config) => {
-            const byId = Object.fromEntries((config.modalities || []).map((item) => [item.id, item]));
-            const list = document.getElementById('summary-list');
-            plan.forEach((id) => {
-                const modality = byId[id] || { id, label: ScreeningFlow.LABELS[id] };
-                const done = completed.includes(id);
-                const row = document.createElement('article');
-                row.className = 'summary-row';
-
-                const title = document.createElement('div');
-                title.className = 'modality';
-                title.textContent = modality.label;
-                const description = document.createElement('div');
-                description.className = 'description';
-                description.textContent = descriptionFor(modality, done);
-                const status = document.createElement('div');
-                const eyeReady = id === 'eye' ? sessionStorage.getItem('screening_result_eye_status') === 'ready'
-                    : Boolean(sessionStorage.getItem(`screening_prediction_${id}`));
-                status.className = `status ${done && eyeReady ? 'ready' : 'pending'}`;
-                status.textContent = !done ? '미완료' : (eyeReady ? '분석 완료' : '결과 없음');
-                row.append(title, description, status);
-                list.appendChild(row);
-            });
-        }).catch(() => {
-            document.getElementById('summary-list').textContent = '검사 요약을 불러오지 못했습니다.';
-        });
 
         document.getElementById('restart-button').addEventListener('click', () => {
             ScreeningFlow.begin([]);
             location.href = '/screening';
         });
     </script>
+    <script src="/static/js/screening-document.js"></script>
     <script src="/static/js/timeout.js"></script>
 </body>
 </html>

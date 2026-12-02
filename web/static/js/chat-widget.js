@@ -72,38 +72,12 @@
         return row;
     }
 
-    function parseStoredJson(key) {
-        var raw = sessionStorage.getItem(key);
-        if (raw === null) {
-            raw = localStorage.getItem(key);
-            if (raw !== null) {
-                sessionStorage.setItem(key, raw);
-                localStorage.removeItem(key);
-            }
-        }
-        if (!raw) return null;
-        try {
-            return JSON.parse(raw);
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function buildDiagnosisResultPayload() {
-        if (currentPath.replace(/\/$/, '') === '/screening/summary') {
-            return typeof window.currentChatResult === 'function' ? window.currentChatResult() : {};
-        }
-        var bilateral = parseStoredJson('bilateral_analysis') || {};
-        var leftEye = parseStoredJson('eye_analysis_L');
-        var rightEye = parseStoredJson('eye_analysis_R');
-
-        if (leftEye && !bilateral.left_eye) bilateral.left_eye = leftEye;
-        if (rightEye && !bilateral.right_eye) bilateral.right_eye = rightEye;
-
-        if (!bilateral.left_eye && !bilateral.right_eye && !bilateral.guide) {
-            return { disease: '정보 없음', confidence: null };
-        }
-        return bilateral;
+    function examReference() {
+        const id = sessionStorage.getItem('screening_exam_id');
+        // On the welcome screen a previous user's result must never be in scope.
+        return id && currentPath !== '/' && currentPath !== '/index'
+            ? {exam_id:id, version:Number(sessionStorage.getItem('screening_exam_version'))}
+            : {exam_id:null, version:null};
     }
 
     async function checkApiKeyStatus() {
@@ -118,29 +92,13 @@
         }
     }
 
-    function buildAiReply(userText) {
-        var text = (userText || '').toLowerCase();
-
-        if (text.indexOf('충혈') >= 0) {
-            return '충혈 증상이 반복되면 조명, 수면, 렌즈 착용 시간을 먼저 점검해 보세요. 통증/시력저하가 동반되면 가까운 안과 진료를 권장드립니다.';
-        }
-        if (text.indexOf('통증') >= 0 || text.indexOf('아파') >= 0) {
-            return '통증이 있는 경우는 단순 피로가 아닐 수 있습니다. 증상이 지속되면 즉시 전문의 진료를 받아주세요.';
-        }
-        if (text.indexOf('렌즈') >= 0) {
-            return '렌즈는 권장 착용 시간을 넘기지 않는 것이 중요합니다. 건조감이나 이물감이 있으면 즉시 제거 후 휴식을 권장합니다.';
-        }
-
-        return '문의 주신 내용 확인했습니다. 현재 정보는 참고용이며, 정확한 진단은 전문의 진료를 통해 확인해 주세요.';
-    }
-
-    async function requestLlmReply(userText) {
+    async function requestLlmReply(userText, ref) {
         var response = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 user_message: userText,
-                diagnosis_result: buildDiagnosisResultPayload()
+                exam_id: ref.exam_id, version: ref.version
             })
         });
 
@@ -164,7 +122,7 @@
         fab.setAttribute('aria-expanded', open ? 'true' : 'false');
 
         if (open) {
-            input.focus();
+            closeBtn.focus({preventScroll: true});
             scrollToBottom();
 
             // Clear old messages and reinitialize with current language
@@ -196,21 +154,23 @@
         appendMessage('user', text);
         input.value = '';
 
+        const ref = examReference();
         var typingRow = appendMessage('ai', '', { typing: true });
         sendBtn.disabled = true;
 
         window.setTimeout(async function () {
             try {
-                var reply = await requestLlmReply(text);
+                var reply = await requestLlmReply(text, ref);
+                if (!typingRow.isConnected || JSON.stringify(ref) !== JSON.stringify(examReference())) return;
                 typingRow.remove();
                 appendMessage('ai', reply);
             } catch (err) {
+                if (!typingRow.isConnected || JSON.stringify(ref) !== JSON.stringify(examReference())) return;
                 console.warn('[chat-widget] Chat service unavailable');
                 typingRow.remove();
                 appendMessage('ai', '채팅 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.');
             } finally {
                 sendBtn.disabled = false;
-                input.focus();
             }
         }, 700 + Math.floor(Math.random() * 500));
     }
@@ -265,6 +225,10 @@
         input = document.createElement('input');
         input.className = 'ai-chat-input';
         input.type = 'text';
+        if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+            input.inputMode = 'none';
+            input.setAttribute('virtualkeyboardpolicy', 'manual');
+        }
         input.placeholder = getTranslation('chat_placeholder') || '증상이나 궁금한 점을 입력하세요.';
         input.setAttribute('maxlength', '300');
 
@@ -298,12 +262,18 @@
 
         closeBtn.addEventListener('click', function () {
             setOpenState(false);
+            fab.focus({preventScroll: true});
         });
 
         sendBtn.addEventListener('click', sendMessage);
 
-        input.addEventListener('keyup', function (event) {
-            if (event.key === 'Enter' && !event.shiftKey) {
+        // A Korean IME may finish composition before keyup. Submit on a separate Enter keydown.
+        let composing = false;
+        input.addEventListener('compositionstart', () => { composing = true; });
+        input.addEventListener('compositionend', () => { composing = false; });
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && !event.shiftKey && !event.repeat &&
+                !composing && !event.isComposing && event.keyCode !== 229) {
                 event.preventDefault();
                 sendMessage();
             }

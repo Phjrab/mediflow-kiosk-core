@@ -8,7 +8,7 @@ import threading
 from flask import Blueprint, current_app, jsonify, request
 from PIL import Image
 
-from . import photo_models
+from . import photo_models, screening_exam
 
 routes = Blueprint('photo_screening', __name__)
 worker_slot = threading.BoundedSemaphore(1)
@@ -49,6 +49,8 @@ def classify(modality):
     if not worker_slot.acquire(blocking=False):
         return jsonify(message='다른 이미지를 분석 중입니다. 잠시 후 다시 시도해 주세요.'), 429
     try:
+        exam_id = request.form.get('exam_id')
+        ticket = screening_exam.begin_http_analysis(exam_id, modality)
         run = subprocess.run(
             [str(photo_models.worker_python()), '-m', 'utils.photo_inference', choice],
             input=data, capture_output=True, cwd=photo_models.ROOT, timeout=90, check=True,
@@ -56,7 +58,13 @@ def classify(modality):
                  'TF_NUM_INTRAOP_THREADS': '2', 'TF_NUM_INTEROP_THREADS': '1',
                  'OPENBLAS_NUM_THREADS': '1'},
         )
-        return jsonify(status='ok', result=json.loads(run.stdout))
+        result = json.loads(run.stdout)
+        ref = {}
+        if ticket:
+            source = 'camera' if request.form.get('capture_source') == 'camera' else 'upload'
+            entry = screening_exam.photo_entry(modality, result, data, source)
+            ref = screening_exam.finish_analysis(exam_id, modality, ticket, entry)
+        return jsonify(status='ok', result=result, **ref)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         current_app.logger.error('Photo classifier %s failed (%s)', choice, type(exc).__name__)
         return jsonify(message='이미지 분석에 실패했습니다. 이미지와 모델 설치 상태를 확인해 주세요.'), 503

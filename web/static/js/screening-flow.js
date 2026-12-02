@@ -58,6 +58,12 @@
     }
 
     function begin(values) {
+        const priorExam = sessionStorage.getItem('screening_exam_id');
+        if (priorExam) {
+            sessionStorage.removeItem('eye_last_upload_' + priorExam);
+            const endBody = new Blob([JSON.stringify({exam_id: priorExam})], {type:'application/json'});
+            navigator.sendBeacon('/api/screening/end', endBody);
+        }
         const plan = setPlan(values);
         setCompleted([]);
         setActive(plan[0] || '');
@@ -67,6 +73,8 @@
             localStorage.removeItem(key);
         }
         sessionStorage.removeItem('screening_survey');
+        sessionStorage.removeItem('screening_exam_id');
+        sessionStorage.removeItem('screening_exam_version');
         ORDER.forEach((id) => {
             sessionStorage.removeItem('screening_device_' + id);
             sessionStorage.removeItem(`screening_prediction_${id}`);
@@ -77,11 +85,31 @@
         return plan;
     }
 
+    function acceptSurvey(data) {
+        if (!data.exam_id || !Number.isInteger(data.version)) return false;
+        sessionStorage.setItem('screening_exam_id', data.exam_id);
+        sessionStorage.setItem('screening_exam_version', String(data.version));
+        return true;
+    }
+
+    function acceptVersion(data) {
+        const id = sessionStorage.getItem('screening_exam_id');
+        if (!id && !data.exam_id) return true;
+        if (!id || id !== data.exam_id || !Number.isInteger(data.version) ||
+            data.version < Number(sessionStorage.getItem('screening_exam_version'))) return false;
+        sessionStorage.setItem('screening_exam_version', String(data.version));
+        return true;
+    }
+
     function markCompleted(modality) {
         if (!ORDER.includes(modality)) return getCompleted();
         const completed = getCompleted();
         if (!completed.includes(modality)) completed.push(modality);
         return setCompleted(completed);
+    }
+
+    function markPending(modality) {
+        return setCompleted(getCompleted().filter(id => id !== modality));
     }
 
     function nextPending() {
@@ -130,6 +158,8 @@
         ORDER,
         LABELS,
         begin,
+        acceptSurvey,
+        acceptVersion,
         continueFlow,
         getActive,
         getCompleted,
@@ -137,6 +167,7 @@
         getPlan,
         goTo,
         markCompleted,
+        markPending,
         nextPending,
         routeFor,
         setActive

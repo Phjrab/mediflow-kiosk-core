@@ -20,9 +20,6 @@
         .progress { color: var(--sub); font-weight: 700; }
         .workspace { min-height: 580px; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.8fr); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
         .capture-panel { min-width: 0; padding: 22px; display: flex; flex-direction: column; }
-        .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 310px; padding: 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); margin-bottom: 16px; }
-        .mode-tab { min-height: 40px; border: 0; border-radius: 6px; background: transparent; color: var(--sub); font-weight: 700; cursor: pointer; }
-        .mode-tab.active { background: var(--surface); color: var(--primary); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09); }
         #device-field { border:0; padding:0; margin:0 0 16px; }
         #device-field legend { margin-bottom:8px; font-weight:700; }
         #device-options { display:flex; flex-wrap:wrap; gap:8px; }
@@ -59,7 +56,7 @@
             h1 { font-size: 1.75rem; }
             .workspace { min-height: 0; grid-template-columns: 1fr; overflow: visible; }
             .capture-panel { padding: 14px; }
-            .mode-tabs { width: 100%; }
+
             .preview { min-height: 320px; aspect-ratio: 4 / 3; }
             .details { border-left: 0; border-top: 1px solid var(--border); padding: 20px 16px; }
             .model-note { margin-top: 14px; }
@@ -71,6 +68,7 @@
     <script src="/static/js/translations.js"></script>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/screening-media.css">
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
 <body class="mf-patient mf-screening-capture">
@@ -90,11 +88,6 @@
                     <legend>피부 촬영 장비</legend>
                     <div id="device-options"></div>
                 </fieldset>
-                <div class="mode-tabs" role="tablist" aria-label="입력 방식">
-                    <button id="camera-tab" class="mode-tab active" type="button" role="tab" aria-selected="true">카메라</button>
-                    <button id="upload-tab" class="mode-tab" type="button" role="tab" aria-selected="false">이미지 업로드</button>
-                </div>
-
                 <div class="preview">
                     <img id="live-feed" alt="카메라 실시간 화면">
                     <img id="captured-image" alt="선택한 검사 이미지">
@@ -104,12 +97,17 @@
 
                 <div class="capture-actions">
                     <button id="input-button" class="btn btn-primary" type="button">촬영하기</button>
-                    <button id="clear-button" class="btn" type="button" disabled>다시 준비</button>
+                    <button id="camera-tab" class="btn" type="button" hidden>카메라로 복귀</button>
                 </div>
-                <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp">
+
             </div>
 
             <aside class="details">
+                <div class="upload-tools">
+                    <button id="upload-tab" class="btn" type="button">이미지 업로드</button>
+                    <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp">
+                    <span id="file-status" role="status"></span>
+                </div>
                 <h2>촬영 정보</h2>
                 <div class="detail-list">
                     <div class="detail"><div class="detail-label">검사 영역</div><div id="modality-label" class="detail-value"></div></div>
@@ -157,7 +155,9 @@
         const liveBadge = document.getElementById('live-badge');
         const fileInput = document.getElementById('file-input');
         const inputButton = document.getElementById('input-button');
-        const clearButton = document.getElementById('clear-button');
+        const cameraButton = document.getElementById('camera-tab');
+        const fileStatus = document.getElementById('file-status');
+        let fileSource = 'upload';
         const continueButton = document.getElementById('continue-button');
         const message = document.getElementById('message');
 
@@ -178,10 +178,13 @@
             liveFeed.classList.toggle('visible', !hasCapture && inputMode === 'camera' && !isMobile && cameraSessionActive);
             liveBadge.classList.toggle('visible', !hasCapture && inputMode === 'camera' && !isMobile && cameraSessionActive);
             previewMessage.hidden = hasCapture || (!isMobile && inputMode === 'camera' && cameraSessionActive);
-            inputButton.disabled = inputMode === 'camera' && !isMobile && !cameraSessionActive;
-            clearButton.disabled = !hasCapture;
+            const cameraAllowed = isMobile ? modalityConfig?.camera_role === 'smartphone' : modalityConfig?.camera_role !== 'smartphone';
+            inputButton.hidden = !cameraAllowed || hasCapture || inputMode !== 'camera';
+            inputButton.disabled = !isMobile && !cameraSessionActive;
+            cameraButton.hidden = !cameraAllowed || (!inputButton.hidden && !inputButton.disabled);
+            cameraButton.textContent = hasCapture || inputMode === 'upload' ? '카메라로 복귀' : '카메라 다시 연결';
             continueButton.disabled = workspace.inert || analyzing || !hasCapture || !originalImage;
-            document.getElementById('input-status').textContent = hasCapture ? '이미지 확보 완료' : '이미지 대기';
+            document.getElementById('input-status').textContent = hasCapture ? (inputMode === 'upload' ? '업로드 이미지' : '촬영 이미지') : (inputMode === 'camera' ? '카메라' : '파일 선택 대기');
 
             if (!hasCapture) {
                 if (inputMode === 'upload') {
@@ -312,6 +315,8 @@
                 if (!response.ok) throw new Error('선택한 카메라의 영상이 준비되면 다시 촬영해 주세요.');
                 const blob = await response.blob();
                 setCapture(await blobToDataUrl(blob), blob);
+                fileStatus.textContent = '';
+                await stopCamera();
             } catch (error) {
                 setMessage(`촬영에 실패했습니다. (${error.message || error})`, true);
             } finally {
@@ -327,25 +332,25 @@
             originalImage = null;
             captureData = '';
             capturedImage.removeAttribute('src');
-            document.getElementById('camera-tab').classList.toggle('active', mode === 'camera');
-            document.getElementById('upload-tab').classList.toggle('active', mode === 'upload');
-            document.getElementById('camera-tab').setAttribute('aria-selected', mode === 'camera' ? 'true' : 'false');
-            document.getElementById('upload-tab').setAttribute('aria-selected', mode === 'upload' ? 'true' : 'false');
-            inputButton.textContent = mode === 'camera' ? (isMobile ? '모바일 카메라 열기' : '촬영하기') : '파일 선택';
+            fileStatus.textContent = '';
+            inputButton.textContent = isMobile ? '모바일 카메라 열기' : '촬영하기';
             if (mode === 'camera') await startCamera(); else await stopCamera();
             workspace.inert = false;
             updatePreviewState();
         }
 
-        document.getElementById('camera-tab').addEventListener('click', () => setMode('camera'));
-        document.getElementById('upload-tab').addEventListener('click', () => setMode('upload'));
+        cameraButton.addEventListener('click', () => setMode('camera'));
+        function chooseFile(source) {
+            fileSource = source;
+            fileInput.value = '';
+            if (source === 'camera') fileInput.setAttribute('capture', 'environment');
+            else fileInput.removeAttribute('capture');
+            fileInput.click();
+        }
+        document.getElementById('upload-tab').addEventListener('click', () => chooseFile('upload'));
         inputButton.addEventListener('click', () => {
-            if (inputMode === 'camera' && !isMobile) captureCameraFrame();
-            else {
-                if (inputMode === 'camera') fileInput.setAttribute('capture', 'environment');
-                else fileInput.removeAttribute('capture');
-                fileInput.click();
-            }
+            if (isMobile) chooseFile('camera');
+            else captureCameraFrame();
         });
         fileInput.addEventListener('change', async () => {
             const file = fileInput.files && fileInput.files[0];
@@ -359,16 +364,14 @@
             setMessage('이미지를 준비하는 중입니다.');
             try {
                 if (file.size > 12 * 1024 * 1024) throw new Error('12 MB 이하 이미지를 선택해 주세요.');
-                setCapture(await resizeImage(file), file);
+                const preview = await resizeImage(file);
+                await stopCamera();
+                inputMode = fileSource;
+                setCapture(preview, file);
+                fileStatus.textContent = file.name;
             }
             catch (error) { setMessage(error.message || String(error), true); }
             finally { workspace.inert = false; inputButton.disabled = false; fileInput.value = ''; updatePreviewState(); }
-        });
-        clearButton.addEventListener('click', () => {
-            originalImage = null;
-            captureData = '';
-            capturedImage.removeAttribute('src');
-            updatePreviewState();
         });
         continueButton.addEventListener('click', async () => {
             if (!originalImage || analyzing || !modalityConfig?.model_id) return;
@@ -377,16 +380,29 @@
             form.append('image', originalImage, 'capture');
             form.append('model_id', modalityConfig.model_id);
             form.append('camera_role', modalityConfig.camera_role);
-            const controls = [device, continueButton, clearButton, inputButton,
+            const examId = sessionStorage.getItem('screening_exam_id');
+            if (examId) form.append('exam_id', examId);
+            form.append('capture_source', inputMode);
+            const controls = [device, continueButton, inputButton,
                               document.getElementById('camera-tab'), document.getElementById('upload-tab')];
             const previous = controls.map(element => element.disabled);
             controls.forEach(element => { element.disabled = true; });
             setMessage('선택한 모델로 이미지를 분석하고 있습니다.');
             try {
                 const response = await fetch('/api/screening/classify/' + active, {method: 'POST', body: form});
-                if (response.status === 413) throw new Error('12 MB 이하 이미지를 사용해 주세요.');
-                const payload = await response.json();
-                if (!response.ok || payload.status !== 'ok') throw new Error(payload.message || '분석 실패');
+                const payload = await response.json().catch(() => ({}));
+                const validVersion = payload.exam_id ? ScreeningFlow.acceptVersion(payload) : !examId;
+                if (payload.exam_id && !validVersion) throw new Error('검사가 변경되었습니다. 다시 촬영해 주세요.');
+                if (!response.ok || payload.status !== 'ok') {
+                    if (payload.exam_id) {
+                        sessionStorage.removeItem('screening_prediction_' + active);
+                        sessionStorage.removeItem('screening_capture_' + active);
+                        sessionStorage.removeItem('screening_capture_source_' + active);
+                        ScreeningFlow.markPending(active);
+                    }
+                    throw new Error(response.status === 413 ? '12 MB 이하 이미지를 사용해 주세요.' : payload.message || '분석 실패');
+                }
+                if (!validVersion) throw new Error('현재 검사 버전을 확인하지 못했습니다.');
                 sessionStorage.setItem(`screening_capture_${active}`, captureData);
                 sessionStorage.setItem(`screening_capture_source_${active}`, inputMode);
                 sessionStorage.setItem(`screening_prediction_${active}`, JSON.stringify(payload.result));
@@ -418,7 +434,7 @@
             document.getElementById('camera-tab').disabled = !cameraAllowed;
             if (!cameraAllowed) document.getElementById('camera-name').textContent = '해당 장비로 촬영한 사진을 업로드하세요.';
             setMessage('');
-            await setMode(cameraAllowed ? inputMode : 'upload');
+            await setMode(cameraAllowed ? 'camera' : 'upload');
         }
 
 

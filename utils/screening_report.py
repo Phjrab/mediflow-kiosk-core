@@ -77,7 +77,7 @@ def page_data(entry):
             rows.append((side + ' · ' + short_text(eye['disease'], 35), score))
         if not rows:
             raise ValueError('empty eye result')
-        page.update(model='안구 AI 분류', device='안구 영상', note=short_text((result.get('guide') or {}).get('summary'), 220))
+        page.update(model='안구 AI 분류', device='안구 영상', note='')
     else:
         model = MODELS[result['model_id']]
         scores = result['scores']
@@ -98,7 +98,8 @@ def print_tokens():
     return css.replace('../fonts/suit/SUIT-Variable.woff2', 'data:font/woff2;base64,' + font)
 
 
-def make_pdf(entries, profile=None):
+def report_html(snapshot):
+    entries, profile = snapshot['entries'], snapshot['profile']
     if not isinstance(entries, list) or not 1 <= len(entries) <= len(LABELS):
         raise ValueError('invalid report')
     ids = [entry['modality'] for entry in entries]
@@ -107,17 +108,21 @@ def make_pdf(entries, profile=None):
     profile = profile or {}
     patient = {key: short_text(profile.get(key), limit) or '미기록'
                for key, limit in [('user_id', 48), ('age', 8), ('gender', 16)]}
+    pages = [page_data(entry) for entry in entries]
+    return render_template('report_pdf.html', screening_pages=pages, patient=patient,
+                           issued=datetime.fromisoformat(snapshot['issued']).strftime('%Y-%m-%d %H:%M'), print_tokens=print_tokens(),
+                           opinion=snapshot['opinion'], exam_id=snapshot['exam_id'],
+                           result_version=snapshot['version'])
+
+
+def html_to_pdf(html):
     if not PRINT_SLOT.acquire(timeout=5):
         raise RenderError('report renderer busy')
     try:
-        pages = [page_data(entry) for entry in entries]
         browser = shutil.which('chromium') or shutil.which('chromium-browser') or shutil.which('google-chrome')
         if not browser:
             raise RenderError('chromium unavailable')
         try:
-            html = render_template('report_pdf.html', screening_pages=pages, patient=patient,
-                                   issued=datetime.now().astimezone().strftime('%Y-%m-%d %H:%M'),
-                                   print_tokens=print_tokens())
             # The Chromium snap can only read files in its sandbox-visible home.
             snap = Path.home() / 'snap/chromium/common'
             with tempfile.TemporaryDirectory(dir=snap if snap.is_dir() else None) as tmp:

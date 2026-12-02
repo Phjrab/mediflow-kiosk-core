@@ -2,17 +2,17 @@
     <div class="section-title"><span>2. Deep Learning Image Results</span><span class="chip">{{ page.device }}</span></div>
     <div class="section-body">
         {% if page.eye_photos %}
-        <div class="eye-grid">{% for side, photo in page.eye_photos %}
-            <article class="eye-card">
-                <div class="eye-head">{{ side }} <span class="eye-label">검사 입력 영상</span></div>
+        <div class="report-photos">{% for side, photo in page.eye_photos %}
+            <figure class="report-photo">
                 <img class="screening-photo" src="{{ photo }}" alt="{{ side }} 검사 영상">
-            </article>
+                <figcaption>{{ side }} · {{ page.source }}</figcaption>
+            </figure>
         {% endfor %}</div>
         {% elif page.image %}
-        <article class="eye-card">
-            <div class="eye-head">{{ page.label }} 검사 입력 영상 <span class="eye-label">{{ page.source }}</span></div>
+        <figure class="report-photo">
             <img class="screening-photo" src="{{ page.image }}" alt="{{ page.label }} 검사에 사용한 영상">
-        </article>
+            <figcaption>{{ page.label }} 검사 입력 영상 · {{ page.source }}</figcaption>
+        </figure>
         {% endif %}
         <table class="severity-table">
             <thead><tr><th>분류 항목</th><th>모델 점수</th><th style="width:40%">점수 분포</th></tr></thead>
@@ -26,7 +26,7 @@
 <section class="section">
     <div class="section-title"><span>3. 검사 결과 안내</span><span class="chip">Screening Guide</span></div>
     <div class="section-body">
-        <div class="main-box"><div class="main-box-head">종합 소견</div>
+        <div class="main-box"><div class="main-box-head">분류 결과</div>
             <div class="guide-summary">{{ page.summary }}</div>
             {% if page.note %}<div class="guide-summary">{{ page.note }}</div>{% endif %}
         </div>

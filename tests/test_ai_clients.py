@@ -363,11 +363,13 @@ class VLMClientTest(unittest.TestCase):
 class StaticChatUITest(unittest.TestCase):
     def test_widget_status_check_does_not_generate_or_use_canned_fallback(self):
         source = Path('web/static/js/chat-widget.js').read_text(encoding='utf-8')
-        status_body = source[source.index('async function checkApiKeyStatus'):source.index('function buildAiReply')]
+        status_body = source[source.index('async function checkApiKeyStatus'):source.index('async function requestLlmReply')]
         self.assertIn("fetch('/api/chat/status')", status_body)
         self.assertNotIn("fetch('/api/chat'", status_body)
-        error_body = source[source.index('async function requestLlmReply'):]
-        self.assertNotIn("appendMessage('ai', buildAiReply", error_body)
+        self.assertNotIn("buildAiReply", source)
+        actual_request = source.split('async function requestLlmReply', 1)[1].split('function setOpenState', 1)[0]
+        self.assertIn("fetch('/api/chat'", actual_request)
+        self.assertIn("throw new Error", actual_request)
 
     def test_admin_llm_values_are_escaped_before_inner_html(self):
         source = Path('web/templates/admin_config.html').read_text(encoding='utf-8')

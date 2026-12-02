@@ -401,6 +401,7 @@
 
         function setSessionIdentity(userId, role) {
             try {
+                window.initializeMasterSession();
                 sessionStorage.setItem('user_id', userId);
                 sessionStorage.setItem('user_role', role);
                 if (role !== 'admin') {
@@ -448,12 +449,22 @@
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         if (phoneRegex.test(identifier) || emailRegex.test(identifier)) {
-            // 사용자 식별자를 로컬 스토리지에 저장하여 나중에 survey에서 활용
-            setSessionIdentity(identifier, 'user');
-            
-            // 검사 항목을 먼저 선택한 뒤 선택 항목에 맞는 통합 문진을 진행한다.
-            await showAlert("인증 성공! 검사 선택 화면으로 이동합니다.");
-            window.location.href = '/screening';
+            const submit = document.querySelector('#loginForm button[type="submit"]');
+            if (submit.disabled) return false;
+            submit.disabled = true;
+            try {
+                const response = await fetch('/api/screening/identity', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({identifier})
+                });
+                if (!response.ok) throw new Error('identity unavailable');
+                setSessionIdentity(identifier, 'user');
+                await showAlert('인증 성공! 검사 선택 화면으로 이동합니다.');
+                window.location.href = '/screening';
+            } catch {
+                await showAlert('검사 세션을 시작하지 못했습니다. 다시 시도해 주세요.');
+                submit.disabled = false;
+            }
         } else {
             await showAlert("올바른 전화번호(010-0000-0000) 또는 이메일 형식을 입력해주세요.");
         }
@@ -466,6 +477,11 @@
         const adminGroup = document.getElementById('admin-password-group');
 
         if (!identifierInput || !adminGroup) return;
+
+        if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+            identifierInput.inputMode = 'none';
+            identifierInput.setAttribute('virtualkeyboardpolicy', 'manual');
+        }
 
         const toggle = () => {
             const isAdmin = String(identifierInput.value || '').trim().toLowerCase() === 'admin';

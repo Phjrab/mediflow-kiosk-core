@@ -134,7 +134,8 @@ import pwd
 from datetime import datetime
 from PIL import Image, ImageOps
 
-from utils import photo_models
+from utils import photo_models, screening_exam, screening_guidance
+from utils.screening_report_routes import report_routes
 from utils.photo_screening import routes as photo_routes
 import config as config
 from model_loader import initialize_models, get_models
@@ -143,8 +144,6 @@ from utils.ai_control_client import client_from_env
 from utils.ai_control_submission import OperationSubmissionStore, validate_operation_gate
 from utils.ai_generation import settings_from_env, store_from_env
 from utils.llm_client import generate_chat
-from utils.chat_context import summarize_result
-from utils.chat_prompt import build_chat_system_prompt
 from utils.gradcam_policy import gradcam_result_state, should_generate_gradcam
 from utils.image_proc import resize_image, enhance_contrast
 from utils.service_control import service_manager_argv
@@ -171,6 +170,12 @@ PILLOW_FALLBACK_LOCK = threading.Lock()
 # ========================================
 app = Flask(__name__, template_folder='web/templates', static_folder='web/static')
 app.register_blueprint(photo_routes)
+app.register_blueprint(report_routes)
+
+
+@app.errorhandler(screening_exam.ExamConflict)
+def exam_changed(error):
+    return jsonify(status='error', message=error.description), 409
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app_secret = os.getenv('EYE_APP_SECRET_KEY', '').strip()
 if not app_secret:
@@ -3341,6 +3346,8 @@ def analyze():
         if decode_error:
             return jsonify({'status': 'error', 'message': decode_error}), 400
 
+        exam_id = data.get('exam_id')
+        ticket = screening_exam.begin_http_analysis(exam_id, 'eye', identifier_hash_id(user_id))
         skip_yolo_for_upload = (capture_source == 'upload' and not mobile_upload_only)
 
         if skip_yolo_for_upload:
@@ -3385,8 +3392,14 @@ def analyze():
         except Exception as save_error:
             analysis['save_warning'] = f'히스토리 저장 실패: {save_error}'
 
+        if ticket:
+            entry = screening_exam.eye_entry(analysis, img_bgr, capture_source or 'camera')
+            analysis.update(screening_exam.finish_analysis(exam_id, 'eye', ticket, entry,
+                                                            reset_eye_pair=data.get('reset_eye_pair') is True))
         return jsonify(analysis), 200
-        
+
+    except screening_exam.ExamConflict:
+        raise
     except Exception as e:
         print(f"[ERROR] /analyze 라우트 실패: {e}")
         return jsonify({'error': str(e)}), 500
@@ -3446,13 +3459,22 @@ def api_survey():
                 'message': '사용자 식별자가 필요합니다.'
             }), 400
 
+        subject = identifier_hash_id(safe_user_id)
+        if session.get('screening_subject') not in (None, subject):
+            raise screening_exam.ExamConflict()
+        if data.get('exam_id') and screening_exam.current(data['exam_id'])['subject'] != subject:
+            raise screening_exam.ExamConflict()
         row_id, normalized_survey = save_survey_record(safe_user_id, survey)
+        exam = screening_exam.record_survey(subject, safe_user_id,
+                                           normalized_survey, data.get('exam_id'))
         return jsonify({
-            'status': 'ok',
+            **exam, 'status': 'ok',
             'survey_id': row_id,
             'user_id': safe_user_id,
             'survey': normalized_survey
         }), 200
+    except screening_exam.ExamConflict:
+        raise
     except Exception as e:
         return jsonify({
             'status': 'error',
@@ -3640,7 +3662,7 @@ def _call_gemini_chat(system_prompt, user_message, env=None):
 
 def generate_llm_chat_reply(user_message, diagnosis_result):
     env = dict(os.environ)
-    system_prompt = build_chat_system_prompt(summarize_result(diagnosis_result))
+    system_prompt = screening_guidance.prompt(diagnosis_result)
     return generate_chat(
         env,
         system_prompt,
@@ -3683,7 +3705,11 @@ def api_chat():
         if not isinstance(data, dict):
             return jsonify({'status': 'error', 'message': 'JSON object required'}), 400
         user_message = str(data.get('user_message', '')).strip()
-        diagnosis_result = data.get('diagnosis_result', {})
+        exam_id, version = data.get('exam_id'), data.get('version')
+        if exam_id and type(version) is not int:
+            raise screening_exam.ExamConflict()
+        doc = screening_exam.current(exam_id, version) if exam_id else None
+        context = screening_exam.evidence(doc) if doc else screening_guidance.EMPTY
 
         if not user_message:
             return jsonify({
@@ -3697,13 +3723,14 @@ def api_chat():
                 'message': 'user_message is too long (max 2000 chars)'
             }), 400
 
-        reply_text, provider = generate_llm_chat_reply(user_message, diagnosis_result)
-        return jsonify({
-            'status': 'ok',
-            'provider': provider,
-            'reply': reply_text
-        }), 200
+        reply_text, provider = screening_guidance.generate_verified(generate_llm_chat_reply, user_message, doc, context)
+        if doc:
+            screening_exam.append_turn(exam_id, version, doc['turns'], user_message, reply_text)
+        return jsonify(status='ok', provider=provider, reply=reply_text,
+                       exam_id=exam_id, version=version), 200
 
+    except screening_exam.ExamConflict:
+        raise
     except RuntimeError as e:
         return jsonify({
             'status': 'error',
@@ -3719,26 +3746,56 @@ def api_chat():
         }), 500
 
 
+@app.post('/api/screening/identity')
+def screening_identity():
+    data = request.get_json(silent=True) or {}
+    identifier = data.get('identifier', '') if isinstance(data, dict) else ''
+    if not isinstance(identifier, str) or not (1 <= len(identifier) <= 254):
+        return jsonify(message='식별 정보를 확인해 주세요.'), 400
+    if not re.fullmatch(r'010(?:-\d{3,4}-\d{4}|\d{8})|[^\s@]+@[^\s@]+\.[^\s@]+', identifier):
+        return jsonify(message='전화번호 또는 이메일 형식을 확인해 주세요.'), 400
+    screening_exam.change_identity(identifier_hash_id(normalize_user_id(identifier)))
+    session['is_admin'] = False
+    session.pop('admin_csrf_token', None)
+    return jsonify(status='ok')
+
+
+@app.post('/api/screening/end')
+def screening_end():
+    data = request.get_json(silent=True) or {}
+    if isinstance(data, dict):
+        screening_exam.end_exam(data.get('exam_id'))
+    return '', 204
+
+
+@app.get('/api/screening/current')
+def screening_current():
+    doc = screening_exam.current(request.args.get('exam_id'))
+    return jsonify(**screening_exam.reference(doc), opinion=doc['opinion']), 200, {'Cache-Control':'no-store'}
+
+
+@app.post('/api/screening/opinion')
+def screening_opinion():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or type(data.get('version')) is not int:
+        return jsonify(message='검사 버전을 확인해 주세요.'), 400
+    exam_id, version = data.get('exam_id'), data['version']
+    doc, token, opinion = screening_exam.claim_opinion(exam_id, version, retry=data.get('retry') is True)
+    if token:
+        try:
+            text, provider = screening_guidance.generate_verified(generate_llm_chat_reply, screening_guidance.OPINION, doc, screening_exam.evidence(doc))
+            opinion = {'status':'ready', 'text':text, 'provider':provider}
+        except Exception:
+            app.logger.warning('Screening opinion generation unavailable')
+            opinion = {'status':'failed', 'text':''}
+        screening_exam.save_opinion(exam_id, version, token, opinion)
+    return jsonify(**screening_exam.reference(doc), opinion=opinion), 200, {'Cache-Control':'no-store'}
+
+
 @app.post('/api/screening/report.pdf')
 def screening_report_pdf():
-    from utils.screening_report import make_pdf, RenderError
-    from PIL import Image as ReportImage
-    if request.content_length is None or request.content_length > 16 * 1024 * 1024:
-        return jsonify(message='보고서 입력 크기를 확인해 주세요.'), 413
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify(message='검사 결과가 필요합니다.'), 400
-    try:
-        document = make_pdf(body.get('entries'), body.get('profile'))
-    except RenderError:
-        app.logger.exception('Screening report rendering failed')
-        return jsonify(message='보고서를 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.'), 503
-    except (ValueError, KeyError, TypeError, AttributeError, OSError, ReportImage.DecompressionBombError):
-        return jsonify(message='이번 검사의 결과와 사진을 확인해 주세요.'), 400
-    return Response(document, mimetype='application/pdf', headers={
-        'Content-Disposition': 'inline; filename="MediFlow-screening-report.pdf"',
-        'Cache-Control': 'no-store',
-    })
+    from utils.screening_report_routes import download_report
+    return download_report()
 
 
 @app.route('/api/report/share', methods=['POST'])
@@ -4138,6 +4195,7 @@ def api_admin_login():
                 }), 503
 
             if hmac.compare_digest(password, ADMIN_LOGIN_PASSWORD):
+                screening_exam.change_identity('admin')
                 session['is_admin'] = True
                 csrf_token = create_admin_csrf_token()
                 record_admin_login_attempt(client_ip, True)
