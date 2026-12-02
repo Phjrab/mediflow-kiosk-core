@@ -792,6 +792,8 @@
         function clearSessionCaptureData() {
             removeSessionValue('eye_analysis_L');
             removeSessionValue('eye_analysis_R');
+            removeSessionValue('eye_photo_L');
+            removeSessionValue('eye_photo_R');
             removeSessionValue('bilateral_capture');
             removeSessionValue('bilateral_analysis');
             removeSessionValue('data_updated');
@@ -1209,6 +1211,33 @@
         // ==========================================
         // 서버 분석 (Base64 이미지 → EfficientNet)
         // ==========================================
+        async function rememberEyePhotos(dataUrl, result) {
+            const sides = [['L', result.left_eye], ['R', result.right_eye]].filter(([, eye]) => eye);
+            for (const [side] of sides) sessionStorage.removeItem('eye_photo_' + side);
+            if (!sides.length || !result.meta?.source_resolution) return;
+            const image = new Image();
+            image.src = dataUrl;
+            try {
+                await image.decode();
+                const [width, height] = result.meta.source_resolution;
+                if (width !== image.naturalWidth || height !== image.naturalHeight) return;
+                for (const [side, eye] of sides) {
+                    if (!Array.isArray(eye.bbox) || eye.bbox.length !== 4) continue;
+                    const [x, y, right, bottom] = eye.bbox;
+                    if (![x, y, right, bottom].every(Number.isFinite) ||
+                        x < 0 || y < 0 || right > width || bottom > height || right <= x || bottom <= y) continue;
+                    const scale = Math.min(1, 460 / (right - x), 300 / (bottom - y));
+                    const crop = document.createElement('canvas');
+                    crop.width = Math.max(1, Math.round((right - x) * scale));
+                    crop.height = Math.max(1, Math.round((bottom - y) * scale));
+                    crop.getContext('2d').drawImage(image, x, y, right - x, bottom - y, 0, 0, crop.width, crop.height);
+                    sessionStorage.setItem('eye_photo_' + side, crop.toDataURL('image/jpeg', 0.80));
+                }
+            } catch {
+                // The report can still use the original captured image.
+            }
+        }
+
         async function analyzeWithServer(base64Image) {
             const captureMessage = document.getElementById('capture-message');
             try {
@@ -1260,6 +1289,7 @@
                     });
 
                     if (capturedPhoto) writeSessionValue('bilateral_capture', capturedPhoto);
+                    await rememberEyePhotos(base64Image, result);
 
                     captureMessage.textContent = detectedText;
                     setResultButtonState(hasAnalysisResult());

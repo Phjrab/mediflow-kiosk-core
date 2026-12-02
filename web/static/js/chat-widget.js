@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var allowedPaths = ['/', '/index', '/report', '/result'];
+    var allowedPaths = ['/', '/index', '/report', '/result', '/screening/summary'];
     var currentPath = (window.location.pathname || '').toLowerCase();
     var canRender = allowedPaths.some(function (p) {
         return currentPath === p || currentPath.indexOf(p + '/') === 0;
@@ -90,6 +90,9 @@
     }
 
     function buildDiagnosisResultPayload() {
+        if (currentPath.replace(/\/$/, '') === '/screening/summary') {
+            return typeof window.currentChatResult === 'function' ? window.currentChatResult() : {};
+        }
         var bilateral = parseStoredJson('bilateral_analysis') || {};
         var leftEye = parseStoredJson('eye_analysis_L');
         var rightEye = parseStoredJson('eye_analysis_R');

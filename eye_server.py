@@ -134,6 +134,8 @@ import pwd
 from datetime import datetime
 from PIL import Image, ImageOps
 
+from utils import photo_models
+from utils.photo_screening import routes as photo_routes
 import config as config
 from model_loader import initialize_models, get_models
 from utils.ai_config import AIError, LocalConfig, provider_from, validate_llm_settings
@@ -168,6 +170,7 @@ PILLOW_FALLBACK_LOCK = threading.Lock()
 # [1] Flask 앱 설정
 # ========================================
 app = Flask(__name__, template_folder='web/templates', static_folder='web/static')
+app.register_blueprint(photo_routes)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app_secret = os.getenv('EYE_APP_SECRET_KEY', '').strip()
 if not app_secret:
@@ -291,6 +294,7 @@ def load_screening_config():
         role: describe_camera(role)
         for role in CAMERA_ROLE_LABELS
     }
+    photo_models.apply_choices(payload)
     payload['cameras'] = cameras
     payload['camera'] = cameras['webcam']
     return payload
@@ -466,7 +470,15 @@ def _env_serialize_value(value):
     return str(value)
 
 
+env_update_lock = threading.Lock()
+
+
 def apply_env_updates_atomic(updates):
+    with env_update_lock:
+        _write_env_updates(updates)
+
+
+def _write_env_updates(updates):
     """Replace .env only after every update has been validated and staged."""
     if not updates:
         return
@@ -1575,6 +1587,12 @@ def get_report_pdf_font_name() -> str:
         from reportlab.pdfbase.ttfonts import TTFont
     except Exception:
         _REPORT_PDF_FONT_NAME = 'Helvetica'
+        return _REPORT_PDF_FONT_NAME
+
+    suit_path = os.path.join(config.BASE_DIR, 'runtime', 'fonts', 'SUIT-Regular.ttf')
+    if os.path.isfile(suit_path):
+        pdfmetrics.registerFont(TTFont('MediFlowSUIT', suit_path))
+        _REPORT_PDF_FONT_NAME = 'MediFlowSUIT'
         return _REPORT_PDF_FONT_NAME
 
     font_candidates = [
@@ -3220,6 +3238,9 @@ def video_frame():
     """현재 카메라 프레임을 JPEG로 반환"""
     global current_frame
     try:
+        role = request.args.get('camera_role')
+        if role and (role != active_camera_role or camera_observation()['camera_state'] != 'streaming'):
+            return jsonify(message='선택한 카메라의 영상이 준비되면 촬영해 주세요.'), 409
         if current_frame is None:
             # 검정색 더미 프레임 반환
             dummy = np.zeros((480, 640, 3), dtype=np.uint8)
@@ -3503,12 +3524,16 @@ def _call_openai_chat(system_prompt, user_message, env=None):
     url = 'https://api.openai.com/v1/chat/completions'
     payload = {
         'model': model_name,
-        'temperature': 0.4,
         'messages': [
             {'role': 'system', 'content': system_prompt},
             {'role': 'user', 'content': user_message}
         ]
     }
+
+    if model_name == 'gpt-6.2-astra':
+        payload['reasoning_effort'] = 'low'
+    else:
+        payload['temperature'] = 0.4
 
     response = requests.post(
         url,
@@ -3692,6 +3717,28 @@ def api_chat():
             'message': '채팅 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
             'error_code': e.code if isinstance(e, AIError) else 'backend_unavailable'
         }), 500
+
+
+@app.post('/api/screening/report.pdf')
+def screening_report_pdf():
+    from utils.screening_report import make_pdf, RenderError
+    from PIL import Image as ReportImage
+    if request.content_length is None or request.content_length > 16 * 1024 * 1024:
+        return jsonify(message='보고서 입력 크기를 확인해 주세요.'), 413
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(message='검사 결과가 필요합니다.'), 400
+    try:
+        document = make_pdf(body.get('entries'), body.get('profile'))
+    except RenderError:
+        app.logger.exception('Screening report rendering failed')
+        return jsonify(message='보고서를 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.'), 503
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, ReportImage.DecompressionBombError):
+        return jsonify(message='이번 검사의 결과와 사진을 확인해 주세요.'), 400
+    return Response(document, mimetype='application/pdf', headers={
+        'Content-Disposition': 'inline; filename="MediFlow-screening-report.pdf"',
+        'Cache-Control': 'no-store',
+    })
 
 
 @app.route('/api/report/share', methods=['POST'])
@@ -4122,6 +4169,7 @@ def api_admin_config_get():
         'status': 'ok',
         'config': get_admin_config_snapshot(),
         'editable_keys': list(ADMIN_EDITABLE_CONFIG_KEYS.keys()),
+        'photo_models': photo_models.choices(),
         'llm_settings': get_admin_llm_settings_snapshot(),
         'llm_editable_keys': list(ADMIN_LLM_EDITABLE_KEYS.keys()),
         'ai_control': get_ai_control_bootstrap_status(),
@@ -4355,6 +4403,11 @@ def api_admin_config_update():
 
     try:
         data = request.json or {}
+        photo_updates = data.get('photo_models', {})
+        if not isinstance(photo_updates, dict) or set(photo_updates) - set(photo_models.DEFAULTS):
+            raise ValueError('잘못된 검사 모델 설정입니다.')
+        for modality, choice in photo_updates.items():
+            photo_models.validate_choice(modality, choice)
         updates_raw = data.get('updates') or {}
         llm_updates_raw = data.get('llm_updates') or {}
 
@@ -4363,7 +4416,7 @@ def api_admin_config_update():
         if not isinstance(llm_updates_raw, dict):
             llm_updates_raw = {}
 
-        if not updates_raw and not llm_updates_raw:
+        if not (updates_raw or llm_updates_raw or photo_updates):
             return jsonify({'status': 'error', 'message': '저장할 설정값이 없습니다.'}), 400
 
         casted_updates = {}
@@ -4374,7 +4427,7 @@ def api_admin_config_update():
 
         applied_llm_updates = normalize_admin_llm_updates(llm_updates_raw)
 
-        if not casted_updates and not applied_llm_updates:
+        if not (casted_updates or applied_llm_updates or photo_updates):
             return jsonify({'status': 'error', 'message': '유효한 설정 항목이 없습니다.'}), 400
 
         persisted_updates = dict(casted_updates)
@@ -4384,6 +4437,7 @@ def api_admin_config_update():
         }
         if 'SERVER_IP' in persisted_updates:
             env_updates['SERVER_HOST'] = _env_serialize_value(persisted_updates['SERVER_IP'])
+        env_updates.update({photo_models.SETTING_KEYS[k]: v for k, v in photo_updates.items()})
         env_updates.update(applied_llm_updates)
         apply_env_updates_atomic(env_updates)
         for key, value in persisted_updates.items():

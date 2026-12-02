@@ -19,6 +19,11 @@
         .eyebrow { color: var(--primary); font-weight: 700; margin-bottom: 8px; }
         h1 { margin: 0; font-size: 2.45rem; letter-spacing: 0; }
         .lead { margin: 12px 0 30px; color: var(--sub); font-size: 1.05rem; }
+        .report-tools { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:16px 0; }
+        .report-tools p { flex:1; color:var(--sub); margin:0; }
+        .report-tools a.btn { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+        .report-tools [hidden] { display:none !important; }
+        #report-frame { width:100%; height:clamp(420px,62vh,760px); border:1px solid var(--border); border-radius:8px; margin-bottom:20px; }
         .summary-list { display: grid; gap: 12px; }
         .summary-row { min-height: 112px; display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
         .modality { font-size: 1.25rem; font-weight: 700; }
@@ -44,14 +49,24 @@
     <script src="/static/js/translations.js"></script>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/chat-widget.css">
+    <script defer src="/static/js/chat-widget.js"></script>
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
 <body class="mf-patient mf-summary">
 {% set ui_step = 6 %}{% include "_guided_header.html" %}
     <main id="mf-content" class="page">
         <div class="eyebrow">종합 건강 스크리닝</div>
-        <h1>검사 진행 결과를 확인하세요</h1>
-        <p class="lead">영역별 분석 준비 상태와 확보된 결과를 확인하세요.</p>
+        <h1>종합 검사 보고서</h1>
+        <section class="report-preview" aria-label="이번 검사 PDF">
+            <div class="report-tools">
+                <p id="report-state" role="status">이번 검사 보고서를 준비하고 있습니다.</p>
+                <a id="eye-report" class="btn" href="/report" hidden>기존 안구 상세 보고서</a>
+                <a id="save-pdf" class="btn" download="MediFlow-검사보고서.pdf" hidden>PDF 저장</a>
+                <button type="button" id="retry-pdf" class="btn" hidden>다시 불러오기</button>
+            </div>
+            <iframe id="report-frame" title="이번 검사 PDF 보고서" hidden></iframe>
+        </section>
 
         <section id="summary-list" class="summary-list" aria-label="통합 검사 결과"></section>
         <div class="notice">이 결과는 건강 상태 스크리닝 및 의료 의사결정 보조용입니다. 증상이 지속되거나 악화되면 의료 전문가의 진료를 받으세요.</div>
@@ -68,6 +83,87 @@
         const completed = ScreeningFlow.getCompleted();
         if (!plan.length) location.replace('/screening');
 
+        function stored(key) {
+            try { return JSON.parse(sessionStorage.getItem(key)); }
+            catch { return null; }
+        }
+
+        function currentEntries() {
+            const survey = stored('screening_survey') || {};
+            const entries = [];
+            for (const modality of plan.filter(id => completed.includes(id))) {
+                const eye = modality === 'eye';
+                if (eye && sessionStorage.getItem('screening_result_eye_status') !== 'ready') continue;
+                const result = stored(eye ? 'bilateral_analysis' : 'screening_prediction_' + modality);
+                if (!result || (eye ? !result.left_eye && !result.right_eye : result.modality !== modality)) continue;
+                const entry = {
+                    modality,
+                    source: sessionStorage.getItem('screening_capture_source_' + modality),
+                    image: sessionStorage.getItem(eye ? 'bilateral_capture' : 'screening_capture_' + modality),
+                    symptoms: survey[modality]?.symptoms,
+                    result: {model_id: result.model_id, scores: result.scores}
+                };
+                if (eye) {
+                    entry.eye_images = {left_eye: sessionStorage.getItem('eye_photo_L'), right_eye: sessionStorage.getItem('eye_photo_R')};
+                    if (entry.eye_images.left_eye || entry.eye_images.right_eye) entry.image = null;
+                    entry.result = {guide: {summary: result.guide?.summary}};
+                    for (const side of ['left_eye', 'right_eye']) {
+                        const data = result[side];
+                        if (data) entry.result[side] = {disease: data.disease, confidence: data.confidence, class: data.class, disease_class: data.disease_class};
+                    }
+                }
+                entries.push(entry);
+            }
+            return entries;
+        }
+
+        function currentChatResult() {
+            const context = {};
+            for (const entry of currentEntries()) {
+                if (entry.modality === 'eye') {
+                    for (const side of ['left_eye', 'right_eye']) {
+                        if (entry.result[side]) context[side] = entry.result[side];
+                    }
+                } else {
+                    context[entry.modality] = entry.result;
+                }
+            }
+            return context;
+        }
+
+        async function showReport() {
+            const entries = currentEntries();
+            const status = document.getElementById('report-state');
+            const retry = document.getElementById('retry-pdf');
+            retry.hidden = true;
+            document.getElementById('eye-report').hidden = !entries.some(entry => entry.modality === 'eye');
+            if (!entries.length) {
+                status.textContent = '이번 검사에서 보고서에 표시할 분석 결과가 없습니다.';
+                return;
+            }
+            try {
+                const survey = stored('screening_survey') || {};
+                const profile = {user_id: sessionStorage.getItem('user_id'), age: survey.age, gender: survey.gender};
+                const response = await fetch('/api/screening/report.pdf', {
+                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({entries, profile})
+                });
+                if (!response.ok) throw new Error();
+                const url = URL.createObjectURL(await response.blob());
+                const frame = document.getElementById('report-frame');
+                frame.src = url + '#toolbar=0&navpanes=0&view=FitH';
+                frame.hidden = false;
+                const link = document.getElementById('save-pdf');
+                link.href = url;
+                link.hidden = false;
+                status.textContent = entries.map(entry => ScreeningFlow.LABELS[entry.modality]).join(' · ') + ' 검사 결과';
+            } catch {
+                status.textContent = 'PDF를 열지 못했습니다. 다시 불러와 주세요.';
+                retry.hidden = false;
+            }
+        }
+        document.getElementById('retry-pdf').addEventListener('click', showReport);
+        showReport();
+
         function descriptionFor(modality, done) {
             if (!done) return '검사가 완료되지 않았습니다.';
             if (modality.id === 'eye') {
@@ -75,7 +171,8 @@
                     ? '기존 안구 AI 분석 결과와 리포트에서 상세 내용을 확인할 수 있습니다.'
                     : '안구 검사 단계는 종료되었지만 사용할 수 있는 분석 데이터가 없습니다.';
             }
-            return '검사 이미지가 확보되었습니다. 학습 모델 연결 후 예측 결과가 이 흐름에 추가됩니다.';
+            const prediction = JSON.parse(sessionStorage.getItem(`screening_prediction_${modality.id}`) || 'null');
+            return prediction ? prediction.model_name + ' · 최고 점수 항목 ' + prediction.top_class : '저장된 분류 결과가 없습니다.';
         }
 
         ScreeningFlow.getConfig().then((config) => {
@@ -94,9 +191,10 @@
                 description.className = 'description';
                 description.textContent = descriptionFor(modality, done);
                 const status = document.createElement('div');
-                const eyeReady = id !== 'eye' || sessionStorage.getItem('screening_result_eye_status') === 'ready';
+                const eyeReady = id === 'eye' ? sessionStorage.getItem('screening_result_eye_status') === 'ready'
+                    : Boolean(sessionStorage.getItem(`screening_prediction_${id}`));
                 status.className = `status ${done && eyeReady ? 'ready' : 'pending'}`;
-                status.textContent = !done ? '미완료' : (id === 'eye' ? (eyeReady ? '분석 완료' : '결과 없음') : '촬영 완료');
+                status.textContent = !done ? '미완료' : (eyeReady ? '분석 완료' : '결과 없음');
                 row.append(title, description, status);
                 list.appendChild(row);
             });

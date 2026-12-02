@@ -23,6 +23,10 @@
         .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 310px; padding: 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); margin-bottom: 16px; }
         .mode-tab { min-height: 40px; border: 0; border-radius: 6px; background: transparent; color: var(--sub); font-weight: 700; cursor: pointer; }
         .mode-tab.active { background: var(--surface); color: var(--primary); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09); }
+        #device-field { border:0; padding:0; margin:0 0 16px; }
+        #device-field legend { margin-bottom:8px; font-weight:700; }
+        #device-options { display:flex; flex-wrap:wrap; gap:8px; }
+        #device-options button[aria-pressed="true"] { background:var(--primary); color:white; border-color:var(--primary); }
         .preview { position: relative; flex: 1; min-height: 400px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: #0d1117; }
         .preview img { display: none; width: 100%; height: 100%; object-fit: contain; }
         .preview img.visible { display: block; }
@@ -82,6 +86,10 @@
 
         <section class="workspace">
             <div class="capture-panel">
+                <fieldset id="device-field" hidden>
+                    <legend>피부 촬영 장비</legend>
+                    <div id="device-options"></div>
+                </fieldset>
                 <div class="mode-tabs" role="tablist" aria-label="입력 방식">
                     <button id="camera-tab" class="mode-tab active" type="button" role="tab" aria-selected="true">카메라</button>
                     <button id="upload-tab" class="mode-tab" type="button" role="tab" aria-selected="false">이미지 업로드</button>
@@ -109,7 +117,7 @@
                     <div class="detail"><div class="detail-label">연결 카메라</div><div id="camera-name" class="detail-value">확인 중</div></div>
                     <div class="detail"><div class="detail-label">입력 상태</div><div id="input-status" class="detail-value">준비 중</div></div>
                 </div>
-                <div class="model-note">현재 피부·두피 모델은 연결 전입니다. 촬영 데이터만 확보하며 임시 진단값은 생성하지 않습니다.</div>
+                <div class="model-note"></div>
                 <div id="message" class="message" aria-live="polite"></div>
             </aside>
         </section>
@@ -118,7 +126,7 @@
             <button class="btn" type="button" onclick="location.href='/screening'">검사 선택으로</button>
             <div class="footer-actions">
                 <button class="btn" type="button" onclick="location.href='/screening/survey'">문진 수정</button>
-                <button id="continue-button" class="btn btn-primary" type="button" disabled>이미지 확인</button>
+                <button id="continue-button" class="btn btn-primary" type="button" disabled>이미지 분석</button>
             </div>
         </footer>
     </main>
@@ -134,7 +142,14 @@
         let inputMode = 'camera';
         let cameraSessionActive = false;
         let captureData = '';
+        let originalImage = null;
+        let analyzing = false;
         let modalityConfig = null;
+        let captureOptions = [];
+        let cameras = {};
+        const workspace = document.querySelector('.workspace');
+        const device = document.getElementById('device-field');
+        workspace.inert = true;
 
         const liveFeed = document.getElementById('live-feed');
         const capturedImage = document.getElementById('captured-image');
@@ -163,8 +178,9 @@
             liveFeed.classList.toggle('visible', !hasCapture && inputMode === 'camera' && !isMobile && cameraSessionActive);
             liveBadge.classList.toggle('visible', !hasCapture && inputMode === 'camera' && !isMobile && cameraSessionActive);
             previewMessage.hidden = hasCapture || (!isMobile && inputMode === 'camera' && cameraSessionActive);
+            inputButton.disabled = inputMode === 'camera' && !isMobile && !cameraSessionActive;
             clearButton.disabled = !hasCapture;
-            continueButton.disabled = !hasCapture;
+            continueButton.disabled = workspace.inert || analyzing || !hasCapture || !originalImage;
             document.getElementById('input-status').textContent = hasCapture ? '이미지 확보 완료' : '이미지 대기';
 
             if (!hasCapture) {
@@ -192,7 +208,22 @@
                 const payload = await response.json();
                 if (!response.ok || payload.status !== 'ok') throw new Error(payload.message || '카메라 시작 실패');
                 cameraSessionActive = true;
+                if (payload.camera_role !== cameraRole) {
+                    await stopCamera();
+                    throw new Error('카메라 전환을 다시 시도해 주세요.');
+                }
                 if (payload.camera) renderCameraName(payload.camera);
+                // Opening a UVC device returns before its first frame arrives.
+                let ready = false;
+                for (let attempt = 0; attempt < 20; attempt++) {
+                    const frame = await fetch('/video_frame?mesh=0&camera_role=' + encodeURIComponent(cameraRole), {cache:'no-store'});
+                    if (frame.ok) { ready = true; break; }
+                    await new Promise(resolve => setTimeout(resolve, 250));
+                }
+                if (!ready) {
+                    await stopCamera();
+                    throw new Error('카메라에서 영상을 받지 못했습니다.');
+                }
                 liveFeed.src = `/video_feed?mesh=0&t=${Date.now()}`;
                 setMessage('화면 중앙에 검사 부위를 맞춘 뒤 촬영하세요.');
             } catch (error) {
@@ -265,7 +296,8 @@
             });
         }
 
-        function setCapture(dataUrl) {
+        function setCapture(dataUrl, blob) {
+            originalImage = blob;
             captureData = dataUrl;
             capturedImage.src = dataUrl;
             setMessage('이미지를 확인한 뒤 다음 단계로 이동하세요.');
@@ -273,20 +305,26 @@
         }
 
         async function captureCameraFrame() {
+            workspace.inert = true;
             inputButton.disabled = true;
             try {
-                const response = await fetch(`/video_frame?mesh=0&t=${Date.now()}`, { cache: 'no-store' });
-                if (!response.ok) throw new Error('프레임 요청 실패');
-                setCapture(await blobToDataUrl(await response.blob()));
+                const response = await fetch(`/video_frame?mesh=0&camera_role=${encodeURIComponent(modalityConfig.camera_role)}&t=${Date.now()}`, { cache: 'no-store' });
+                if (!response.ok) throw new Error('선택한 카메라의 영상이 준비되면 다시 촬영해 주세요.');
+                const blob = await response.blob();
+                setCapture(await blobToDataUrl(blob), blob);
             } catch (error) {
                 setMessage(`촬영에 실패했습니다. (${error.message || error})`, true);
             } finally {
+                workspace.inert = false;
                 inputButton.disabled = false;
+                updatePreviewState();
             }
         }
 
         async function setMode(mode) {
+            workspace.inert = true;
             inputMode = mode;
+            originalImage = null;
             captureData = '';
             capturedImage.removeAttribute('src');
             document.getElementById('camera-tab').classList.toggle('active', mode === 'camera');
@@ -295,6 +333,7 @@
             document.getElementById('upload-tab').setAttribute('aria-selected', mode === 'upload' ? 'true' : 'false');
             inputButton.textContent = mode === 'camera' ? (isMobile ? '모바일 카메라 열기' : '촬영하기') : '파일 선택';
             if (mode === 'camera') await startCamera(); else await stopCamera();
+            workspace.inert = false;
             updatePreviewState();
         }
 
@@ -315,29 +354,73 @@
                 setMessage('이미지 파일만 선택할 수 있습니다.', true);
                 return;
             }
+            workspace.inert = true;
             inputButton.disabled = true;
             setMessage('이미지를 준비하는 중입니다.');
-            try { setCapture(await resizeImage(file)); }
+            try {
+                if (file.size > 12 * 1024 * 1024) throw new Error('12 MB 이하 이미지를 선택해 주세요.');
+                setCapture(await resizeImage(file), file);
+            }
             catch (error) { setMessage(error.message || String(error), true); }
-            finally { inputButton.disabled = false; fileInput.value = ''; }
+            finally { workspace.inert = false; inputButton.disabled = false; fileInput.value = ''; updatePreviewState(); }
         });
         clearButton.addEventListener('click', () => {
+            originalImage = null;
             captureData = '';
             capturedImage.removeAttribute('src');
             updatePreviewState();
         });
         continueButton.addEventListener('click', async () => {
+            if (!originalImage || analyzing || !modalityConfig?.model_id) return;
+            analyzing = true;
+            const form = new FormData();
+            form.append('image', originalImage, 'capture');
+            form.append('model_id', modalityConfig.model_id);
+            form.append('camera_role', modalityConfig.camera_role);
+            const controls = [device, continueButton, clearButton, inputButton,
+                              document.getElementById('camera-tab'), document.getElementById('upload-tab')];
+            const previous = controls.map(element => element.disabled);
+            controls.forEach(element => { element.disabled = true; });
+            setMessage('선택한 모델로 이미지를 분석하고 있습니다.');
             try {
+                const response = await fetch('/api/screening/classify/' + active, {method: 'POST', body: form});
+                if (response.status === 413) throw new Error('12 MB 이하 이미지를 사용해 주세요.');
+                const payload = await response.json();
+                if (!response.ok || payload.status !== 'ok') throw new Error(payload.message || '분석 실패');
                 sessionStorage.setItem(`screening_capture_${active}`, captureData);
                 sessionStorage.setItem(`screening_capture_source_${active}`, inputMode);
+                sessionStorage.setItem(`screening_prediction_${active}`, JSON.stringify(payload.result));
+                await stopCamera();
+                location.href = '/screening/result';
             } catch (error) {
-                setMessage('이미지 저장 공간이 부족합니다. 더 작은 이미지를 선택해 주세요.', true);
-                return;
+                setMessage(error.message || '분석 결과를 저장하지 못했습니다.', true);
+            } finally {
+                analyzing = false;
+                controls.forEach((element, index) => { element.disabled = previous[index]; });
             }
-            await stopCamera();
-            location.href = '/screening/result';
         });
         window.addEventListener('beforeunload', () => stopCamera(true));
+
+        async function selectDevice(selectedRole) {
+            workspace.inert = true;
+            continueButton.disabled = true;
+            await stopCamera();
+            modalityConfig = captureOptions.find(option => option.camera_role === selectedRole);
+            const role = modalityConfig.camera_role;
+            sessionStorage.setItem('screening_device_' + active, role);
+            for (const button of device.querySelectorAll('button')) {
+                button.setAttribute('aria-pressed', String(button.dataset.role === role));
+            }
+            document.getElementById('capture-label').textContent = modalityConfig.capture_label;
+            document.querySelector('.model-note').textContent = modalityConfig.model_name + ' · ' + modalityConfig.short_description;
+            renderCameraName(cameras[role]);
+            const cameraAllowed = isMobile ? role === 'smartphone' : role !== 'smartphone';
+            document.getElementById('camera-tab').disabled = !cameraAllowed;
+            if (!cameraAllowed) document.getElementById('camera-name').textContent = '해당 장비로 촬영한 사진을 업로드하세요.';
+            setMessage('');
+            await setMode(cameraAllowed ? inputMode : 'upload');
+        }
+
 
         ScreeningFlow.getConfig().then((config) => {
             modalityConfig = (config.modalities || []).find((item) => item.id === active) || {};
@@ -345,11 +428,28 @@
             document.getElementById('page-title').textContent = `${modalityConfig.label || ScreeningFlow.LABELS[active]} 이미지 촬영`;
             document.getElementById('progress').textContent = `${position} / ${plan.length}`;
             document.getElementById('modality-label').textContent = modalityConfig.label || ScreeningFlow.LABELS[active];
-            document.getElementById('capture-label').textContent = modalityConfig.capture_label || '검사 이미지';
-            const cameraRole = modalityConfig.camera_role || 'webcam';
-            const camera = config.cameras?.[cameraRole] || config.camera || {};
-            renderCameraName(camera);
-            setMode('camera');
+            if (modalityConfig.model_status !== 'ready') {
+                location.replace('/screening');
+                return;
+            }
+            cameras = config.cameras || {};
+            captureOptions = modalityConfig.capture_options || [modalityConfig];
+            const names = {webcam: '웹캠 · 얼굴 피부', usb_microscope: 'USB 현미경 · 확대 피부', smartphone: '스마트폰 · 얼굴 피부'};
+            for (const option of captureOptions) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn';
+                button.dataset.role = option.camera_role;
+                button.textContent = names[option.camera_role] || option.capture_label;
+                button.addEventListener('click', () => {
+                    if (option.camera_role !== modalityConfig.camera_role) selectDevice(option.camera_role);
+                });
+                document.getElementById('device-options').appendChild(button);
+            }
+            const previousRole = sessionStorage.getItem('screening_device_' + active);
+            device.hidden = active !== 'skin' || captureOptions.length < 2;
+            const initial = captureOptions.find(option => option.camera_role === previousRole) || captureOptions[0];
+            return selectDevice(initial.camera_role);
         }).catch((error) => {
             setMessage('검사 설정을 불러오지 못했습니다.', true);
             updatePreviewState();

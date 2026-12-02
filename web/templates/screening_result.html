@@ -64,22 +64,22 @@
         <header>
             <div>
                 <div class="eyebrow">종합 건강 스크리닝 · 촬영 결과</div>
-                <h1 id="page-title">이미지 확인</h1>
+                <h1 id="page-title">분류 결과</h1>
             </div>
-            <div class="status">모델 연결 전</div>
+            <div class="status">분석 완료</div>
         </header>
 
         <section class="workspace">
             <div class="image-panel"><img id="result-image" alt="촬영 결과 이미지"></div>
             <div class="result-panel">
-                <h2>분석 클래스</h2>
-                <p class="result-intro">현재 구성 파일에 등록된 임시 클래스입니다.</p>
+                <h2>분류 점수</h2>
+                <p class="result-intro"></p>
                 <div id="class-list" class="class-list"></div>
                 <div class="capture-meta">
                     <div class="meta-item"><div class="meta-label">검사 영역</div><div id="modality-label" class="meta-value"></div></div>
                     <div class="meta-item"><div class="meta-label">입력 방식</div><div id="source-label" class="meta-value"></div></div>
                 </div>
-                <div class="notice">학습 모델과 클래스 매핑이 확정되면 이 영역에 예측 결과와 신뢰도, 근거 시각화를 연결합니다. 현재는 촬영 결과만 저장되며 질환 판정은 수행하지 않습니다.</div>
+                <div class="notice">점수는 입력 사진이 각 학습 범주와 얼마나 유사한지 나타냅니다. 실제 질환 확률이나 확진 결과로 해석할 수 없습니다.</div>
             </div>
         </section>
 
@@ -99,42 +99,37 @@
         const captureData = sessionStorage.getItem(captureKey) || '';
         if (!captureData) location.replace('/screening/capture');
 
-        ScreeningFlow.markCompleted(active);
-        document.getElementById('result-image').src = captureData;
-        document.getElementById('retake-button').addEventListener('click', () => location.href = '/screening/capture');
-        document.getElementById('continue-button').addEventListener('click', () => ScreeningFlow.continueFlow());
-
-        ScreeningFlow.getConfig().then((config) => {
-            const modality = (config.modalities || []).find((item) => item.id === active) || {};
-            const label = modality.label || ScreeningFlow.LABELS[active];
-            document.getElementById('page-title').textContent = `${label} 이미지 확인`;
+        const result = JSON.parse(sessionStorage.getItem(`screening_prediction_${active}`) || 'null');
+        if (!result || result.modality !== active || !captureData) {
+            location.replace('/screening/capture');
+        } else {
+            ScreeningFlow.markCompleted(active);
+            const label = ScreeningFlow.LABELS[active];
+            document.getElementById('result-image').src = captureData;
+            document.getElementById('page-title').textContent = label + ' 분류 결과';
             document.getElementById('modality-label').textContent = label;
-            document.getElementById('source-label').textContent = (sessionStorage.getItem(`screening_capture_source_${active}`) === 'camera') ? '카메라' : '이미지 업로드';
-
-            const classList = document.getElementById('class-list');
-            const classes = Array.isArray(modality.classes) ? modality.classes : [];
-            classList.innerHTML = '';
-            classes.forEach((className) => {
+            document.getElementById('source-label').textContent = sessionStorage.getItem(`screening_capture_source_${active}`) === 'camera' ? '카메라' : '이미지 업로드';
+            const hasNormal = ['정상', '양호'].some(label => Object.hasOwn(result.scores, label));
+            document.querySelector('.result-intro').textContent = result.model_name
+                + (hasNormal ? '' : ' · 정상 또는 양호 항목이 없는 모델입니다.');
+            for (const [name, score] of Object.entries(result.scores).sort((a, b) => b[1] - a[1])) {
                 const row = document.createElement('div');
                 row.className = 'class-row';
-                const name = document.createElement('span');
-                name.className = 'class-name';
-                name.textContent = className;
+                const title = document.createElement('span');
+                title.className = 'class-name';
+                title.textContent = name;
                 const value = document.createElement('span');
                 value.className = 'class-value';
-                value.textContent = '--';
-                row.append(name, value);
-                classList.appendChild(row);
-            });
-            if (!classes.length) classList.textContent = '등록된 클래스가 없습니다.';
-
+                value.textContent = (score * 100).toFixed(1) + '%';
+                row.append(title, value);
+                document.getElementById('class-list').append(row);
+            }
+            document.getElementById('retake-button').onclick = () => location.href = '/screening/capture';
             const next = ScreeningFlow.nextPending();
-            document.getElementById('continue-button').textContent = next
-                ? `다음 검사: ${ScreeningFlow.LABELS[next]}`
-                : '통합 결과 보기';
-        }).catch(() => {
-            document.getElementById('class-list').textContent = '검사 설정을 불러오지 못했습니다.';
-        });
+            const button = document.getElementById('continue-button');
+            button.textContent = next ? '다음 검사 · ' + ScreeningFlow.LABELS[next] : '통합 결과 보기';
+            button.onclick = () => ScreeningFlow.continueFlow();
+        }
     </script>
     <script src="/static/js/timeout.js"></script>
 </body>

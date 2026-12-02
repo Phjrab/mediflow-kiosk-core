@@ -1,0 +1,238 @@
+{
+  "repository": "Phjrab/mediflow-datasets",
+  "revision": "d52bd95e4b6417ad39aa4550eaaf257dd40d29ed",
+  "models": [
+    {
+      "id": "web_skin-v2",
+      "modality": "skin",
+      "title": "웹캠 얼굴 · PMG v2",
+      "description": "얼굴 전체를 촬영합니다. 네 가지 특징 출력을 합쳐 건선·아토피·여드름·정상·주사를 분류합니다.",
+      "camera_role": "webcam",
+      "size": 256,
+      "classes": [
+        "건선",
+        "아토피",
+        "여드름",
+        "정상",
+        "주사"
+      ],
+      "policy": "legacy_resize",
+      "output": "sum_logits_softmax",
+      "source": "results/web_skin/selected_models/v2/web_skin_model.keras",
+      "sha256": "83e659dd09a9355135ee0de0197037e81ece962777f59dedae8d9a37b49a3fc4",
+      "bytes": 36377179
+    },
+    {
+      "id": "web_skin-v1",
+      "modality": "skin",
+      "title": "웹캠 얼굴 · 기본형 v1",
+      "description": "얼굴 전체를 입력하는 EfficientNet-B0입니다. 정상 포함 5개 항목을 단일 출력으로 분류합니다.",
+      "camera_role": "webcam",
+      "size": 256,
+      "classes": [
+        "건선",
+        "아토피",
+        "여드름",
+        "정상",
+        "주사"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/web_skin/selected_models/v1/web_skin_model.keras",
+      "sha256": "d4c834a7fd47480c1c45ddbdc09257942b38b2408d5b28effc34ee68c4fad97b",
+      "bytes": 28989670
+    },
+    {
+      "id": "web_skin-camera",
+      "modality": "skin",
+      "title": "웹캠 얼굴 · 촬영 환경 적응형",
+      "description": "웹캠 촬영 환경에 맞춰 추가 학습한 PMG입니다. 중앙 정사각형을 사용하며 정상 포함 5개 항목을 분류합니다.",
+      "camera_role": "webcam",
+      "size": 256,
+      "classes": [
+        "건선",
+        "아토피",
+        "여드름",
+        "정상",
+        "주사"
+      ],
+      "policy": "center_square",
+      "output": "sum_logits_softmax",
+      "source": "results/camera_adaptation_stage4_before_refit_20261111/web_skin/best.keras",
+      "sha256": "bbdfade5173c12d4076ab414c907821e21ee57fee2366f79d57adde4a8f74dc9",
+      "bytes": 36377179
+    },
+    {
+      "id": "web_skin-phone",
+      "modality": "skin",
+      "title": "스마트폰 얼굴 · 촬영 환경 적응형",
+      "description": "휴대폰 얼굴 사진의 방향과 색상 프로필을 반영한 뒤 중앙을 잘라 정상 포함 5개 항목을 분류합니다.",
+      "camera_role": "smartphone",
+      "size": 256,
+      "classes": [
+        "건선",
+        "아토피",
+        "여드름",
+        "정상",
+        "주사"
+      ],
+      "policy": "smartphone",
+      "output": "sum_logits_softmax",
+      "source": "results/smartphone_web_skin_adaptation_20261112/stage4/best.keras",
+      "sha256": "f08958c745811dc34d8e876e742f911abc1f6938babdc64bd82a284d7e052c9e",
+      "bytes": 36377179
+    },
+    {
+      "id": "skin-v1",
+      "modality": "skin",
+      "title": "현미경 피부 · 공개 데이터 기본형",
+      "description": "USB 현미경으로 찍은 피부 병변을 10개 범주로 분류합니다. 정상 피부는 분류 항목에 없습니다.",
+      "camera_role": "usb_microscope",
+      "size": 224,
+      "classes": [
+        "광선각화증",
+        "기저세포암",
+        "보웬병",
+        "사마귀",
+        "지루각화증",
+        "편평세포암",
+        "표피낭종",
+        "피부섬유종",
+        "혈관종",
+        "흑색점"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/skin/selected_models/v1/skin_model.keras",
+      "sha256": "0b2a757320a113dbc1b285adab8c7745b2f7edc2cb29cc402d06f7882edc9f7a",
+      "bytes": 17198406
+    },
+    {
+      "id": "skin-camera",
+      "modality": "skin",
+      "title": "현미경 피부 · 촬영 환경 적응형",
+      "description": "현미경 피부 촬영 환경에 맞춰 추가 학습한 EfficientNet-B0입니다. 병변 10종을 구분하며 정상 범주는 없습니다.",
+      "camera_role": "usb_microscope",
+      "size": 224,
+      "classes": [
+        "광선각화증",
+        "기저세포암",
+        "보웬병",
+        "사마귀",
+        "지루각화증",
+        "편평세포암",
+        "표피낭종",
+        "피부섬유종",
+        "혈관종",
+        "흑색점"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/camera_adaptation_stage4_before_refit_20261111/skin/best.keras",
+      "sha256": "c62a76580a0d6658c934b993629a33605961b153d28ac1c6abc3205382815be2",
+      "bytes": 17082422
+    },
+    {
+      "id": "hair-6class-performance-v1",
+      "modality": "scalp",
+      "title": "현미경 두피 · 양호 포함 6종",
+      "description": "384픽셀 입력의 EfficientNet-B1입니다. 두피 소견 5종과 양호를 구분합니다.",
+      "camera_role": "usb_microscope",
+      "size": 384,
+      "classes": [
+        "모낭사이홍반",
+        "미세각질",
+        "비듬",
+        "탈모",
+        "피지과다",
+        "양호"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/hair/selected_models/6class_performance_v1/hair_model.keras",
+      "sha256": "5ee54f51e65d8656fc81e88de96ad82a6d119991aa74684f921e4cd7e8b7efbb",
+      "bytes": 47234592
+    },
+    {
+      "id": "hair-6class-light-v1",
+      "modality": "scalp",
+      "title": "현미경 두피 · 양호 포함 6종 경량형",
+      "description": "256픽셀 입력의 작은 EfficientNet-B0입니다. 양호 포함 6개 항목을 분류합니다.",
+      "camera_role": "usb_microscope",
+      "size": 256,
+      "classes": [
+        "모낭사이홍반",
+        "미세각질",
+        "비듬",
+        "탈모",
+        "피지과다",
+        "양호"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/hair/selected_models/6class_light_v1/hair_model.keras",
+      "sha256": "38e91fee1c514b75165d07f5dfbb0c52fdb7ac92313b40d47abb50c71367d432",
+      "bytes": 29005042
+    },
+    {
+      "id": "hair-v2",
+      "modality": "scalp",
+      "title": "현미경 두피 · 5종 v2",
+      "description": "384픽셀로 확대 두피 사진을 분석합니다. 비듬 등 소견 5종을 구분하며 양호 항목은 없습니다.",
+      "camera_role": "usb_microscope",
+      "size": 384,
+      "classes": [
+        "모낭사이홍반",
+        "미세각질",
+        "비듬",
+        "탈모",
+        "피지과다"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/hair/selected_models/v2/hair_model.keras",
+      "sha256": "9faa33b8f79f45ef6e7be415473e2ee5225f6195fff04d098828733db23ed3c2",
+      "bytes": 47219220
+    },
+    {
+      "id": "hair-v1",
+      "modality": "scalp",
+      "title": "현미경 두피 · 5종 v1",
+      "description": "256픽셀 입력의 EfficientNet-B1입니다. 소견 5종을 구분하며 양호 항목은 없습니다.",
+      "camera_role": "usb_microscope",
+      "size": 256,
+      "classes": [
+        "모낭사이홍반",
+        "미세각질",
+        "비듬",
+        "탈모",
+        "피지과다"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/hair/selected_models/v1/hair_model.keras",
+      "sha256": "0842822f6b6299ee7a0cb6b6925681d54705e7e26b3682dee0f1c49f8e72057b",
+      "bytes": 47218934
+    },
+    {
+      "id": "hair-camera",
+      "modality": "scalp",
+      "title": "현미경 두피 · 촬영 환경 적응형",
+      "description": "현미경 두피 촬영 환경에 맞춰 추가 학습한 384픽셀 모델입니다. 소견 5종을 구분하며 양호 항목은 없습니다.",
+      "camera_role": "usb_microscope",
+      "size": 384,
+      "classes": [
+        "모낭사이홍반",
+        "미세각질",
+        "비듬",
+        "탈모",
+        "피지과다"
+      ],
+      "policy": "legacy_resize",
+      "output": "direct_softmax",
+      "source": "results/camera_adaptation_stage2_20261110/hair/best.keras",
+      "sha256": "fa2c59ae6a0b1342b8c693014d0a951c59064a4c8439a313f2520e1ce8c224fd",
+      "bytes": 27507790
+    }
+  ]
+}

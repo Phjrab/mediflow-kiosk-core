@@ -61,7 +61,15 @@
         const plan = setPlan(values);
         setCompleted([]);
         setActive(plan[0] || '');
+        // The eye capture page also reads its legacy local cache.
+        for (const key of ['bilateral_analysis', 'bilateral_capture', 'eye_analysis_L', 'eye_analysis_R', 'eye_photo_L', 'eye_photo_R']) {
+            sessionStorage.removeItem(key);
+            localStorage.removeItem(key);
+        }
+        sessionStorage.removeItem('screening_survey');
         ORDER.forEach((id) => {
+            sessionStorage.removeItem('screening_device_' + id);
+            sessionStorage.removeItem(`screening_prediction_${id}`);
             sessionStorage.removeItem(`screening_capture_${id}`);
             sessionStorage.removeItem(`screening_capture_source_${id}`);
             sessionStorage.removeItem(`screening_result_${id}_status`);

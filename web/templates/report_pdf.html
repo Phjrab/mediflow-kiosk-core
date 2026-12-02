@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>안구 건강 종합 리포트 - 출력</title>
+    <title>{{ 'MediFlow 종합 검사 보고서' if screening_pages else '안구 건강 종합 리포트 - 출력' }}</title>
+    {% if screening_pages %}
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+    {% else %}
     <script>
         (function () {
             try {
@@ -15,6 +18,7 @@
             }
         })();
     </script>
+    {% endif %}
     <style>
 
 
@@ -539,41 +543,66 @@
             border-color: var(--border);
         }
     </style>
+    {% if screening_pages %}
+    <style>
+        {{ print_tokens|safe }}
+        @page { size: A4; margin: 10mm 12mm; }
+        html, body { min-height: 0; background: white; }
+        .dense .section-title { padding-block: 4px; }
+        .dense .severity-table :is(td, th) { padding-block: 2px; }
+        .dense .screening-photo { height: 92px; }
+        .dense .section-body { padding-block: 7px; }
+        .paper + .paper { break-before: page; }
+        .section-body, .card, .header, .main-box { padding: 10px 12px; }
+        .section { margin-top: 9px; }
+        .section-title, .eye-head { padding: 6px 12px; }
+        .kv-grid { gap: 3px 8px; }
+        .meta { padding: 6px 10px; min-height: 0; }
+        .screening-photo { display: block; width: 100%; height: 132px; object-fit: contain; }
+        .eye-card + table { margin-top: 8px; }
+        .severity-table td, .severity-table th { padding: 4px 10px; }
+        .meter-fill { background: var(--teal); }
+        .main-box { margin: 0; }
+    </style>
+    {% else %}
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
     <script defer src="/static/js/ui-shell.js"></script>
+{% endif %}
 </head>
 <body class="mf-patient mf-pdf">
-{% set ui_step = 6 %}{% include "_guided_header.html" %}
-<div id="mf-content" tabindex="-1"></div>
+{% if not screening_pages %}{% set ui_step = 6 %}{% include "_guided_header.html" %}
+<div id="mf-content" tabindex="-1"></div>{% endif %}
     <div class="shell">
-        <div class="toolbar no-print">
+        {% if not screening_pages %}<div class="toolbar no-print">
             <button class="btn btn-back" onclick="location.href='/report'">리포트로 돌아가기</button>
             <button class="btn btn-print" onclick="window.print()">출력</button>
         </div>
 
-        <article class="paper" id="paper">
+        {% endif %}
+        {% for page in screening_pages|default([none]) %}
+        <article class="paper{% if page and page.rows|length > 8 %} dense{% endif %}" {% if not page %}id="paper"{% endif %}>
             <div class="header">
                 <div class="header-top">
                     <div class="brand">
                         <div class="kicker">MediFlow · Guided Screening</div>
-                        <h1 class="title">안구 건강 종합 리포트</h1>
+                        <h1 class="title">{{ page.label ~ ' 검사 보고서' if page else '안구 건강 종합 리포트' }}</h1>
                         <p class="subtitle">연구용 AI 선별 결과 · 진료 확인 필요 · 수치는 모델 점수</p>
                     </div>
-                    <div class="badge" id="overall-badge">AI 분석 대기</div>
+                    <div class="badge" {% if not page %}id="overall-badge"{% endif %}>{{ loop.index ~ ' / ' ~ loop.length if page else 'AI 분석 대기' }}</div>
                 </div>
                 <div class="meta-grid">
                     <div class="meta">
                         <span class="meta-label">환자 / 사용자 ID</span>
-                        <div class="meta-value" id="user-id">-</div>
+                        <div class="meta-value" {% if not page %}id="user-id"{% endif %}>{{ patient.user_id if page else '-' }}</div>
                     </div>
                     <div class="meta">
-                        <span class="meta-label">검사 일시</span>
-                        <div class="meta-value" id="inspection-time">-</div>
+                        <span class="meta-label">{{ '발행 일시' if page else '검사 일시' }}</span>
+                        <div class="meta-value" {% if not page %}id="inspection-time"{% endif %}>{{ issued if page else '-' }}</div>
                     </div>
                     <div class="meta">
                         <span class="meta-label">판독 상태</span>
-                        <div class="meta-value" id="overall-status">-</div>
+                        <div class="meta-value" {% if not page %}id="overall-status"{% endif %}>{{ '분석 완료' if page else '-' }}</div>
                     </div>
                 </div>
             </div>
@@ -588,20 +617,23 @@
                         <div class="card">
                             <h3>기본 정보</h3>
                             <div class="kv-grid">
-                                <div class="kv-key">연령</div><div class="kv-value" id="age">-</div>
-                                <div class="kv-key">성별</div><div class="kv-value" id="gender">-</div>
-                                <div class="kv-key">검사 형태</div><div class="kv-value">Eye Screening</div>
-                                <div class="kv-key">분석 기준</div><div class="kv-value">AI + YOLO BBox</div>
+                                <div class="kv-key">연령</div><div class="kv-value" {% if not page %}id="age"{% endif %}>{{ patient.age if page else '-' }}</div>
+                                <div class="kv-key">성별</div><div class="kv-value" {% if not page %}id="gender"{% endif %}>{{ patient.gender if page else '-' }}</div>
+                                <div class="kv-key">검사 형태</div><div class="kv-value">{{ page.label ~ ' 검사' if page else 'Eye Screening' }}</div>
+                                <div class="kv-key">분석 기준</div><div class="kv-value">{{ page.model if page else 'AI + YOLO BBox' }}</div>
                             </div>
                         </div>
                         <div class="card">
                             <h3>주요 증상 체크</h3>
-                            <div id="symptoms" class="symptom-list"><span class="symptom-pill">설문 정보 없음</span></div>
+                            <div {% if not page %}id="symptoms"{% endif %} class="symptom-list">{% if page and page.symptoms %}{% for symptom in page.symptoms %}<span class="symptom-pill">{{ symptom }}</span>{% endfor %}{% else %}<span class="symptom-pill">설문 정보 없음</span>{% endif %}</div>
                         </div>
                     </div>
                 </div>
             </section>
 
+            {% if page %}
+            {% include "_screening_report_results.html" %}
+            {% else %}
             <section class="section">
                 <div class="section-title">
                     <span>2. Deep Learning Image Results</span>
@@ -687,14 +719,16 @@
                 </div>
             </section>
 
+            {% endif %}
             <footer class="footer">
-                <div class="disclaimer">본 결과는 AI 딥러닝 모델의 분석 데이터 기반 보조 지표로, 정확한 임상 진단은 반드시 안과 전문의의 진료를 요합니다.</div>
+                <div class="disclaimer">본 결과는 AI 딥러닝 모델의 분석 데이터 기반 보조 지표로, 정확한 임상 진단은 반드시 {{ '전문의' if page and page.label != '안구' else '안과 전문의' }}의 진료를 요합니다.</div>
                 <div class="signature-row">검사자: <span class="signature-line"></span> (인)</div>
             </footer>
         </article>
+        {% endfor %}
     </div>
 
-    <script>
+    {% if not screening_pages %}<script>
         const state = {
             userId: 'anonymous',
             historyRecords: [],
@@ -1119,5 +1153,6 @@
         });
     </script>
     <script src="/static/js/timeout.js"></script>
+{% endif %}
 </body>
 </html>
