@@ -1,0 +1,34 @@
+<section class="section">
+    <div class="section-title"><span>2. Deep Learning Image Results</span><span class="chip">{{ page.device }}</span></div>
+    <div class="section-body">
+        {% if page.eye_photos %}
+        <div class="report-photos">{% for side, photo in page.eye_photos %}
+            <figure class="report-photo">
+                <img class="screening-photo" src="{{ photo }}" alt="{{ side }} 검사 영상">
+                <figcaption>{{ side }} · {{ page.source }}</figcaption>
+            </figure>
+        {% endfor %}</div>
+        {% elif page.image %}
+        <figure class="report-photo">
+            <img class="screening-photo" src="{{ page.image }}" alt="{{ page.label }} 검사에 사용한 영상">
+            <figcaption>{{ page.label }} 검사 입력 영상 · {{ page.source }}</figcaption>
+        </figure>
+        {% endif %}
+        <table class="severity-table">
+            <thead><tr><th>분류 항목</th><th>모델 점수</th><th style="width:40%">점수 분포</th></tr></thead>
+            <tbody>{% for label, score in page.rows %}
+                <tr><td>{{ label }}</td><td>{{ '%.1f%%'|format(score) if score is not none else '단위 미기록' }}</td>
+                <td>{% if score is not none %}<div class="meter"><div class="meter-fill" style="width:{{ score }}%"></div></div>{% endif %}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+</section>
+<section class="section">
+    <div class="section-title"><span>3. 검사 결과 안내</span><span class="chip">Screening Guide</span></div>
+    <div class="section-body">
+        <div class="main-box"><div class="main-box-head">분류 결과</div>
+            <div class="guide-summary">{{ page.summary }}</div>
+            {% if page.note %}<div class="guide-summary">{{ page.note }}</div>{% endif %}
+        </div>
+    </div>
+</section>

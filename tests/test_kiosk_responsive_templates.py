@@ -29,7 +29,11 @@ class KioskResponsiveTemplateTests(unittest.TestCase):
         survey = read_template("survey.html")
         self.assertIn("width: min(1240px, calc(100vw - 40px))", training)
         self.assertIn("height: min(760px, calc(100dvh - 40px))", training)
-        self.assertIn("width: min(100%, 1280px)", survey)
+        self.assertIn('href="/static/css/screening-intake.css"', survey)
+        self.assertIn('class="eye-intake-columns"', survey)
+        css = (STATIC_CSS_DIR / "screening-intake.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.eye-intake-page\s*\{[^}]+width:\s*min\(100%,")
+        self.assertRegex(css, r"(?s)@media \(max-width: 840px\)\s*\{\s*\.eye-intake-columns\s*\{\s*grid-template-columns:\s*1fr;")
 
     def test_chat_panel_accounts_for_bottom_controls_on_short_viewports(self) -> None:
         source = (STATIC_CSS_DIR / "chat-widget.css").read_text(encoding="utf-8")

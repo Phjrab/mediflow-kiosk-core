@@ -1,19 +1,19 @@
 # MediFlow Kiosk
 
-NVIDIA Jetson과 USB UVC 카메라에서 구동하는 엣지 AI 기반 종합 건강 스크리닝 키오스크입니다. 현재 운영 가능한 AI 경로는 안구 스크리닝이며, 피부와 두피는 선택·문진·촬영·결과 UI와 확장 가능한 모델 등록 구조까지 구현되어 있습니다.
+NVIDIA Jetson과 USB UVC 카메라에서 구동하는 엣지 AI 기반 종합 건강 스크리닝 키오스크입니다. 안구 스크리닝과 관리자 설정에서 선택한 피부·두피 사진 분류를 지원합니다.
 
 > 이 시스템은 의료 진단을 확정하는 장비가 아니라 이상 징후 선별과 설명을 돕는 연구용 보조 도구입니다. 최종 판단은 의료 전문가의 진료로 확인해야 합니다.
 
 ## 현재 구현 기준
 
-이 문서는 2026-09-01의 `main` 브랜치 실행 경로를 기준으로 합니다.
+피부·두피 분류는 2026-11-28 키오스크 배포본을 기준으로 합니다.
 
 - 서비스 표시 이름: 종합 건강 스크리닝
 - 검사 선택: 안구, 피부, 두피, 전체 검사
 - 안구 모델: MediaPipe Face Mesh + PyTorch EfficientNet-B0 + Grad-CAM
-- 피부·두피 모델: 미구현 상태로 UI에서 비활성 처리
+- 피부 모델 6개와 두피 모델 5개 중 검사별로 하나를 선택할 수 있습니다.
 - 카메라: `/dev/videoN` USB UVC 웹캠 및 USB 현미경만 지원
-- 안구·피부 카메라 역할: 일반 USB 웹캠
+- 안구는 일반 웹캠을 사용합니다. 피부는 모델에 따라 얼굴 웹캠, 스마트폰 사진 또는 USB 현미경 피부 사진을 사용합니다.
 - 두피 카메라 역할: USB 현미경
 - 운영 웹 서버: `eye_server.py`, 기본 포트 `5000`
 - PDF·카카오 브리지: `database/app.py`, 기본 포트 `5001`
@@ -48,8 +48,8 @@ USB UVC 웹캠/현미경 또는 업로드 이미지
        +------------+-------------+
        |            |             |
      안구          피부          두피
- MediaPipe +     모델 추가      모델 추가
- EfficientNet    예정           예정
+ MediaPipe +     얼굴/병변      두피 5종/6종
+ EfficientNet    선택 모델      선택 모델
        |
        v
  질환 분류 + Grad-CAM + 픽셀 분석
@@ -61,6 +61,20 @@ USB UVC 웹캠/현미경 또는 업로드 이미지
        |
  database/app.py :5001 -> PDF/선택적 Kakao
 ```
+
+## 피부·두피 모델 설정
+
+관리자 설정의 **피부·두피 분류 모델**에서 촬영 장비와 부위에 맞는 모델을 고르고 **저장**을 누릅니다. 변경은 다음 분석부터 적용됩니다. 결과에는 사용한 모델명과 클래스별 점수가 표시됩니다. 양호 또는 정상이 포함되는지는 모델 설명에서 확인할 수 있습니다. 실제 촬영 환경의 질환 정확도는 별도 검증 대상입니다.
+
+새 장비에서 이 기능을 설치할 때는 저장소 루트에서 아래 명령을 실행합니다. 사진 분류기는 CPU 전용 하위 프로세스에서 실행됩니다.
+
+```bash
+python3.11 -m venv runtime/photo-worker
+runtime/photo-worker/bin/python -m pip install tensorflow==2.20.0 keras==3.13.2 Pillow
+python3 scripts/install_photo_models.py
+```
+
+기존 호환 환경을 사용할 때는 `.env`의 `PHOTO_MODEL_PYTHON`에 해당 Python 실행 파일의 절대 경로를 지정합니다. 설치기는 `config/photo_models.json`에 기록된 커밋의 가중치를 검증해 `runtime/photo_models/`에 저장합니다. 로컬 데이터셋 저장소를 사용할 때는 `--source`로 그 경로를 지정할 수 있습니다.
 
 ## 새 Jetson 설치
 
@@ -228,7 +242,7 @@ v4l2-ctl --device=/dev/video0 --list-formats-ext
 
 카메라 열기 순서는 V4L2 인덱스, V4L2 장치 경로, OpenCV가 지원할 때만 USB GStreamer, `CAP_ANY`입니다. 열린 핸들만으로 성공 처리하지 않고 실제 프레임을 받아야 합니다.
 
-카메라가 한 대뿐인 개발 환경에서는 두 인덱스를 같게 둘 수 있습니다. 두 장치를 연결하면 안구·피부용 `CAMERA_DEVICE_INDEX`와 두피용 `MICROSCOPE_CAMERA_DEVICE_INDEX`를 각각 지정합니다.
+카메라가 한 대뿐인 개발 환경에서는 두 인덱스를 같게 둘 수 있습니다. 두 장치를 연결하면 웹캠용 `CAMERA_DEVICE_INDEX`와 피부·두피 현미경용 `MICROSCOPE_CAMERA_DEVICE_INDEX`를 각각 지정합니다.
 
 ## 환경 변수
 
@@ -240,8 +254,8 @@ v4l2-ctl --device=/dev/video0 --list-formats-ext
 | `TORCH_DEVICE` | `cuda` | `cuda`, `auto`, `cpu` 정책 |
 | `CUDA_DEVICE_INDEX` | `0` | 사용할 GPU 인덱스 |
 | `CUDA_EMPTY_CACHE_AFTER_ANALYSIS` | `0` | OOM 분석 시에만 캐시 비우기 활성화 |
-| `CAMERA_DEVICE_INDEX` | `0` | 안구·피부 USB 웹캠 |
-| `MICROSCOPE_CAMERA_DEVICE_INDEX` | `1` | 두피 USB 현미경 |
+| `CAMERA_DEVICE_INDEX` | `0` | 안구·얼굴 피부 USB 웹캠 |
+| `MICROSCOPE_CAMERA_DEVICE_INDEX` | `1` | 피부 병변·두피 USB 현미경 |
 
 ### 서버·보안
 

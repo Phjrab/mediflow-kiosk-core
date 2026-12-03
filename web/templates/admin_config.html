@@ -395,6 +395,8 @@
         <section id="clinical-settings" class="clinical-section">
         <h2 class="section-title" data-i18n="section_general_settings">일반 시스템 설정</h2>
         <div id="config-grid" class="config-grid"></div>
+        <h2 class="section-title">피부·두피 분류 모델</h2>
+        <div id="photo-model-grid" class="config-grid"></div>
 
         </section>
         <section id="clinical-provider" class="clinical-section">
@@ -553,7 +555,7 @@
         OPENAI_MODEL: {
             title: 'OpenAI 모델',
             description: 'OpenAI 제공자 선택 시 사용할 모델명입니다.',
-            hint: '예: gpt-4o-mini, gpt-4.1-mini'
+            hint: '예: gpt-6.2-astra, gpt-4o-mini, gpt-4.1-mini'
         },
         GEMINI_MODEL: {
             title: 'Gemini 모델',
@@ -695,6 +697,43 @@
         }).join('');
     }
 
+    function renderPhotoModels(groups) {
+        const grid = document.getElementById('photo-model-grid');
+        grid.replaceChildren();
+        for (const [id, group] of Object.entries(groups)) {
+            const field = document.createElement('div');
+            field.className = 'field';
+            const label = document.createElement('label');
+            label.textContent = id === 'skin' ? '피부 모델' : '두피 모델';
+            const select = document.createElement('select');
+            select.id = 'photo-model-' + id;
+            label.htmlFor = select.id;
+            select.dataset.modality = id;
+            select.add(new Option('사용 안 함', 'off'));
+            for (const model of group.options) {
+                const option = new Option(model.title + (model.available ? '' : ' · 미설치'), model.id);
+                option.disabled = !model.available;
+                select.add(option);
+            }
+            select.value = group.selected;
+            const description = document.createElement('p');
+            description.className = 'field-desc';
+            description.id = select.id + '-detail';
+            description.setAttribute('aria-live', 'polite');
+            select.setAttribute('aria-describedby', description.id);
+            function describe() {
+                const model = group.options.find(item => item.id === select.value);
+                description.textContent = model
+                    ? model.description + ' 입력 ' + model.size + ' × ' + model.size + ' · ' + model.classes.join(', ')
+                    : '검사 선택 화면에서 이 항목을 비활성화합니다.';
+            }
+            select.addEventListener('change', describe);
+            describe();
+            field.append(label, select, description);
+            grid.append(field);
+        }
+    }
+
     function renderLLMFields() {
         const grid = document.getElementById('llm-config-grid');
         const llm = configState.llmSettings || {};
@@ -722,7 +761,12 @@
                 </div>
                 <div class="field-desc">${LLM_HELP.OPENAI_MODEL.description}</div>
                 <div class="field-hint">💡 ${LLM_HELP.OPENAI_MODEL.hint}</div>
-                <input data-llm-key="OPENAI_MODEL" value="${escapeHtml(llm.OPENAI_MODEL || 'gpt-4o-mini')}">
+                <input data-llm-key="OPENAI_MODEL" list="openai-model-options" value="${escapeHtml(llm.OPENAI_MODEL || 'gpt-4o-mini')}">
+                <datalist id="openai-model-options">
+                    <option value="gpt-6.2-astra"></option>
+                    <option value="gpt-4o-mini"></option>
+                    <option value="gpt-4.1-mini"></option>
+                </datalist>
             </div>
 
             <div class="field">
@@ -1136,6 +1180,8 @@
             if (adminCsrfToken) {
                 try { sessionStorage.setItem('admin_csrf_token', adminCsrfToken); } catch (e) {}
             }
+            configState.photoModels = data.photo_models || {};
+            renderPhotoModels(configState.photoModels);
             renderConfigFields();
             renderLLMFields();
             await loadAiControl(false);
@@ -1163,7 +1209,7 @@
                 next = String(next).toLowerCase() === 'true';
             }
 
-            updates[key] = next;
+            if (String(original ?? '') !== String(next)) updates[key] = next;
         });
         return updates;
     }
@@ -1187,7 +1233,7 @@
                 return;
             }
 
-            llmUpdates[key] = value;
+            if (value !== String(configState.llmSettings[key] ?? '')) llmUpdates[key] = value;
         });
         return llmUpdates;
     }
@@ -1245,12 +1291,21 @@
         try {
             const updates = collectUpdates();
             const llmUpdates = collectLlmUpdates();
+            const photoModels = {};
+            for (const select of document.querySelectorAll('#photo-model-grid select')) {
+                const id = select.dataset.modality;
+                if (select.value !== configState.photoModels[id].selected) photoModels[id] = select.value;
+            }
+            if (![updates, llmUpdates, photoModels].some(change => Object.keys(change).length)) {
+                setStatus('변경된 설정이 없습니다.');
+                return;
+            }
             setStatus('설정 저장 중...');
 
             const res = await fetch('/api/admin/config', {
                 method: 'POST',
                 headers: buildAdminHeaders(),
-                body: JSON.stringify({ updates, llm_updates: llmUpdates })
+                body: JSON.stringify({ updates, llm_updates: llmUpdates, photo_models: photoModels })
             });
             const data = await res.json();
 

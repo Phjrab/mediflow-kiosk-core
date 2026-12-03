@@ -700,6 +700,7 @@
     </style>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/kiosk-home.css">
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
 <body class="mf-patient mf-start">
@@ -711,27 +712,19 @@
         <span data-role="label" data-i18n="theme_dark_mode">Dark Mode</span>
     </button>
 
-    <div class="main-visual">
-        <span class="eye-scan-icon" aria-hidden="true">🩺</span>
-    </div>
-
-    <div class="mf-start-content">
-    <aside class="mf-start-guide">
-        <h2 data-i18n="mf_before_start">시작 전 안내</h2>
-        <ol><li data-i18n="mf_guide_identity">식별 정보와 동의를 확인합니다.</li><li data-i18n="mf_guide_survey">문진 후 촬영 또는 이미지를 업로드합니다.</li><li data-i18n="mf_guide_result">결과를 확인하고 이력·보고서로 이어갑니다.</li></ol>
-    </aside>
-    <h1 data-i18n="main_title">안내에 따라 검사를 시작하세요</h1>
-    <p class="subtitle"><span data-i18n="subtitle_line1">현재 준비된 검사부터 차례로 진행합니다.</span><br><span data-i18n="subtitle_line2">연구용 AI 선별 결과는 의료진의 확인이 필요합니다.</span></p>
-    <div id="mf-capabilities" class="mf-notice" role="status" data-i18n="mf_cap_loading">검사 준비 상태를 확인하고 있습니다.</div>
+    <section class="welcome-hero" aria-labelledby="welcome-title">
+        <div id="mf-capabilities" role="status" data-i18n="mf_cap_loading">검사 준비 상태를 확인하고 있습니다.</div>
+        <h1 id="welcome-title" data-i18n="main_title">안내에 따라 검사를 시작하세요</h1>
+        <p class="subtitle" data-i18n="subtitle_line1">현재 준비된 검사부터 차례로 진행합니다.</p>
         <div class="start-section">
-        <a href="{{ url_for('login') }}" class="btn-start" data-i18n="btn_start_diagnosis">
-            Start Screening
-        </a>
-        <button type="button" class="btn-kakao-link" onclick="openKakaoLinkModal()" data-i18n="btn_kakao_link">💬 Link Kakao Account</button>
-        <button type="button" class="btn-mobile-access" onclick="openMobileAccessModal()" data-i18n="btn_mobile_access">📱 Access via Mobile Device</button>
-        <p class="helper-text" data-i18n="helper_disclaimer">※ This service is provided for medical support and screening purposes.</p>
+            <a href="{{ url_for('login') }}" class="btn-start" data-i18n="btn_start_diagnosis">검사 시작하기</a>
+        </div>
+    </section>
+    <div class="welcome-options">
+        <button type="button" class="btn-kakao-link" onclick="openKakaoLinkModal()" data-i18n="btn_kakao_link">카카오 연동</button>
+        <button type="button" class="btn-mobile-access" onclick="openMobileAccessModal()" data-i18n="btn_mobile_access">모바일 기기로 접속</button>
     </div>
-</div>
+    <p class="welcome-note" data-i18n="subtitle_line2">연구용 AI 선별 결과는 의료진의 확인이 필요합니다.</p>
 </main>
 
 <!-- Language Selector FAB (Bottom-Right Corner) -->
