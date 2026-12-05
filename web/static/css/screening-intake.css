@@ -83,6 +83,14 @@ body.mf-select, body.mf-intake, body.mf-eye-survey { padding-bottom: 0; }
 .eye-intake-columns .age-control { display: flex; gap: 3px; }
 .eye-intake-columns .age-control button { min-width: 34px; margin: 0; padding: 0; border: 1px solid var(--mf-line); background: var(--mf-soft); color: var(--mf-ink); border-radius: 8px; }
 #info-card :is(input,select,textarea,button), #symptom-card :is(input:not([type=checkbox]),select,textarea) { min-width: 0; width: 100%; height: 44px; min-height: 44px; font-size: 16px; padding: 5px 8px; background: var(--field); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+/* Both patient intake forms use the same single-line touch target. */
+:is(#survey-form .section, #info-card, #symptom-card) :is(
+    input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]),
+    select:not([multiple]):not([size])
+) {
+    height: 56px;
+    min-height: 56px;
+}
 #info-card .age-control button { flex: 0 0 34px; }
 .eye-intake-columns .symptom-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .eye-intake-columns fieldset { margin: 12px 0; padding: 0; border: 0; }
