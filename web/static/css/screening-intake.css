@@ -1,0 +1,113 @@
+/* Use the desktop display for the complete intake; narrow clients keep normal document scrolling. */
+body.mf-select, body.mf-intake, body.mf-eye-survey { padding-bottom: 0; }
+.mf-select .page { width: min(100%, 1230px); padding: clamp(28px, 6vh, 68px) 36px; }
+.mf-select h1 { margin: 0 0 24px; }
+.mf-select .choice-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.mf-select .choice-heading h1 { margin: 0; }
+.mf-select .modality-grid { gap: 16px; }
+.mf-select .modality {
+    display: flex; flex-direction: column; align-items: flex-start;
+    min-height: 230px; padding: 22px; gap: 10px;
+}
+.mf-select .status { position: static; line-height: 1.2; }
+.mf-select .modality h2, .mf-select .modality p { margin: 0; }
+.mf-select .source { width: 100%; margin-top: auto; padding-top: 12px; }
+.mf-select .checkmark { top: 24px; right: 20px; bottom: auto; font-size: 16px; }
+.mf-select .footer { margin-top: 24px; padding-top: 18px; }
+.mf-select .toggle-all { min-height: 44px; }
+.mf-intake .mf-header, .mf-eye-survey .mf-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 24px; }
+.mf-intake .mf-brand-row, .mf-eye-survey .mf-brand-row { gap: 10px; }
+.mf-intake .mf-steps, .mf-eye-survey .mf-steps { margin: 0; gap: 12px; }
+.mf-intake .page { max-width: 1600px; padding: 16px clamp(16px, 2vw, 32px); }
+.mf-intake .page > header { margin-bottom: 14px; gap: 10px; }
+.mf-intake h1 { font-size: clamp(25px, 2.1vw, 34px); }
+.mf-intake .selected-summary { font-size: 17px; }
+.mf-intake #survey-form {
+    grid-template-columns: minmax(200px, .85fr) minmax(0, 3.15fr);
+    align-items: start; gap: clamp(8px, 1vw, 16px);
+}
+.mf-intake .questionnaires { display: grid; grid-template-columns: repeat(var(--selected-count, 1), minmax(0, 1fr)); gap: clamp(8px, 1vw, 16px); }
+.mf-intake .section { min-width: 0; padding: clamp(12px, 1.1vw, 20px); }
+.mf-intake .section h2 { font-size: 22px; line-height: 1.25; margin: 0 0 12px; }
+.mf-intake .personal-info { background: var(--mf-soft); }
+.mf-intake .section .grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px 8px; }
+.mf-intake .personal-info .grid { grid-template-columns: minmax(0,1fr); }
+.mf-intake .questionnaires .grid.three .field:first-child { grid-column: 1 / -1; }
+.mf-intake .field { min-width: 0; gap: 4px; }
+.mf-intake .section :is(.field label, legend) { font-size: 16px; line-height: 1.25; }
+#survey-form .section :is(input:not([type=checkbox]), select, textarea) {
+    width: 100%; min-width: 0; min-height: 42px; height: 42px; padding: 6px 9px;
+    font-family: var(--font-ui); font-size: 16px; line-height: 1.3;
+}
+#survey-form .section textarea { min-height: 48px; resize: vertical; }
+.mf-intake fieldset { min-width: 0; margin: 14px 0 12px; }
+.mf-intake .check-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-top: 6px; }
+.mf-intake .section .check-item {
+    min-width: 0; min-height: 44px; gap: 5px; padding: 5px 6px;
+    font-size: 16px; font-weight: 500; line-height: 1.22; cursor: pointer;
+}
+.mf-intake .check-item input { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; }
+.mf-intake .check-item:has(input:checked) { background: var(--mf-soft); border-color: var(--mf-teal); }
+.mf-intake .footer { margin-top: 14px; padding-top: 12px; }
+.mf-intake .footer .btn { min-height: 56px; }
+@media (min-width: 1050px) {
+    .mf-intake .questionnaires:has(> .section[hidden]) .check-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 1050px) {
+    .mf-intake .mf-header, .mf-eye-survey .mf-header { align-items: flex-start; flex-direction: column; }
+    .mf-intake #survey-form { grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr); }
+    .mf-intake .questionnaires { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+    .mf-select .page, .mf-intake .page { padding: 18px 14px; }
+    .mf-intake #survey-form { grid-template-columns: 1fr; }
+    .mf-intake .personal-info .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .mf-select .modality { min-height: 168px; }
+    .mf-intake .page > header { align-items: flex-start; flex-direction: column; }
+    .mf-intake .footer .actions { width: 100%; }
+    .mf-intake .footer .btn { min-width: 0; }
+}
+
+/* Direct eye-only intake uses its original questions and confirmation dialog. */
+.eye-intake-page { width: min(100%, 1440px); padding: 16px 24px; margin: auto; }
+.eye-intake-page > h1 { font-size: 30px; margin: 0 0 14px; }
+.eye-intake-columns { display: grid; grid-template-columns: minmax(290px, .85fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.eye-intake-columns .section { border: 1px solid var(--mf-line); padding: 16px; }
+.eye-intake-columns .section h2 { margin: 0 0 12px; font-size: 22px; color: var(--mf-teal); }
+.eye-intake-columns .field { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.eye-intake-columns .field label, .eye-intake-columns legend { font-size: 16px; }
+.eye-intake-columns .personal-grid, .eye-info-grid, .eye-intake-columns .symptom-grid { display: grid; gap: 8px; }
+.eye-intake-columns .personal-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.eye-intake-columns .personal-grid .field:has(textarea), .eye-intake-columns .personal-grid .field:last-child {grid-column: 1 / -1;}
+.eye-info-grid { grid-template-columns: 1.2fr .75fr .75fr 1.3fr; }
+.eye-intake-columns .age-control { display: flex; gap: 3px; }
+.eye-intake-columns .age-control button { min-width: 34px; margin: 0; padding: 0; border: 1px solid var(--mf-line); background: var(--mf-soft); color: var(--mf-ink); border-radius: 8px; }
+#info-card :is(input,select,textarea,button), #symptom-card :is(input:not([type=checkbox]),select,textarea) { min-width: 0; width: 100%; height: 44px; min-height: 44px; font-size: 16px; padding: 5px 8px; background: var(--field); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+/* Both patient intake forms use the same single-line touch target. */
+:is(#survey-form .section, #info-card, #symptom-card) :is(
+    input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]),
+    select:not([multiple]):not([size])
+) {
+    height: 56px;
+    min-height: 56px;
+}
+#info-card .age-control button { flex: 0 0 34px; }
+.eye-intake-columns .symptom-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.eye-intake-columns fieldset { margin: 12px 0; padding: 0; border: 0; }
+.eye-intake-columns legend { font-weight: 700; margin-bottom: 4px; }
+.eye-intake-columns .check-item { display: flex; align-items: center; gap: 7px; border: 1px solid var(--mf-line); border-radius: 8px; padding: 6px 8px; min-height: 44px; font-size: 16px; line-height: 1.25; }
+.eye-intake-columns .check-item input { flex: 0 0 17px; height: 17px; }
+.eye-intake-columns .check-item.disabled { opacity: .55; }
+.eye-intake-columns .check-item:has(input:checked) { background: var(--mf-soft); border-color: var(--mf-teal); }
+.eye-actions { display: flex; justify-content: space-between; align-items: center; }
+.eye-actions button { padding: 10px 20px; border: 1px solid var(--mf-line); border-radius: 12px; background: var(--mf-surface); color: var(--mf-ink); }
+@media (max-width: 840px) {
+  .eye-intake-columns { grid-template-columns: 1fr; }
+  .eye-info-grid, .eye-intake-columns .symptom-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .eye-intake-page { padding: 15px; }
+}
+.mf-eye-survey .eye-actions { margin-top: 12px; padding-top: 10px; }
+@media (min-width: 1190px) {
+  #symptom-card .symptom-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  #symptom-card .check-item { min-height: 44px; padding: 6px; font: 500 16px/1.25 var(--font-ui); }
+}

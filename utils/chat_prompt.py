@@ -36,6 +36,9 @@ def load_service_capabilities(path: Path = SCREENING_CONFIG_PATH) -> dict[str, A
     if not isinstance(payload, dict) or not isinstance(payload.get("modalities"), list):
         raise ChatPromptError("screening capability configuration is invalid")
 
+    if path == SCREENING_CONFIG_PATH:
+        from .photo_models import apply_choices
+        apply_choices(payload)
     modalities = []
     for raw_item in payload["modalities"]:
         if not isinstance(raw_item, dict):

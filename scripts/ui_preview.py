@@ -113,6 +113,16 @@ def create_app(source=ROOT, data_dir=None):
                 return jsonify(status='error', error_code='unauthorized'), 401
             if request.method != 'GET' and request.headers.get('X-Admin-CSRF') != 'fixture-csrf':
                 return jsonify(status='error', error_code='csrf'), 403
+        if path == '/api/screening/identity' and request.method == 'POST':
+            if body.get('identifier') != 'synthetic@example.invalid':
+                return jsonify(status='error', message='Synthetic identity required'), 400
+            session.pop('admin', None)
+            session.pop('fixture_exam', None)
+            return jsonify(status='ok')
+        if path == '/api/screening/end' and request.method == 'POST':
+            if body.get('exam_id') == (session.get('fixture_exam') or {}).get('exam_id'):
+                session.pop('fixture_exam', None)
+            return '', 204
         if path == '/api/screening/config':
             if scenario == 'config-error':
                 return jsonify(status='error'), 503
@@ -126,9 +136,15 @@ def create_app(source=ROOT, data_dir=None):
             return jsonify(status='ok', redirect_url='/m/dashboard?request_id=synthetic-session')
         if path == '/api/survey':
             if request.method == 'POST':
-                db.execute('INSERT INTO surveys(payload) VALUES (?)', (json.dumps(body),))
+                exam = session.get('fixture_exam') or {}
+                if body.get('exam_id') and body['exam_id'] != exam.get('exam_id'):
+                    return jsonify(status='error', message='Synthetic exam mismatch'), 409
+                row = db.execute('INSERT INTO surveys(payload) VALUES (?)', (json.dumps(body),))
                 db.commit()
-                return jsonify(status='ok', survey=body.get('survey', {}))
+                if not body.get('exam_id'):
+                    exam = {'exam_id': f'synthetic-exam-{row.lastrowid}', 'version': 0}
+                session['fixture_exam'] = {**exam, 'version': exam['version'] + 1}
+                return jsonify(status='ok', survey=body.get('survey', {}), **session['fixture_exam'])
             return jsonify(status='ok', surveys=[])
         if path == '/api/history':
             return jsonify(status='ok', history=[{
@@ -151,7 +167,13 @@ def create_app(source=ROOT, data_dir=None):
         if path == '/camera/session/stop':
             return jsonify(status='ok')
         if path == '/analyze':
-            return jsonify(**analysis)
+            if body.get('exam_id'):
+                exam = session.get('fixture_exam') or {}
+                if body['exam_id'] != exam.get('exam_id'):
+                    return jsonify(status='error', message='Synthetic exam mismatch'), 409
+                session['fixture_exam'] = {**exam, 'version': exam['version'] + 1}
+                return jsonify(status='success', **analysis, **session['fixture_exam'])
+            return jsonify(status='success', **analysis)
         if path == '/api/report/dependencies':
             return jsonify(status='ok', ready=False, pdf_ready=False, qr_ready=False)
         if path == '/api/report/share':

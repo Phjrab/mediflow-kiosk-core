@@ -21,181 +21,6 @@
         })();
     </script>
     <style>
-
-        body {
-            background-color: var(--bg) !important;
-            font-family: var(--font-ui);
-            color: var(--text);
-        }
-
-        #info-card, #symptom-card {
-            background: var(--card) !important;
-            border-radius: 24px !important;
-            padding: 24px 40px !important; /* 🎯 상하는 24px로 슬림하게, 좌우는 40px 유지 */
-            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.02), 0 16px 32px rgba(0, 0, 0, 0.04) !important;
-            border: none !important;
-
-        }
-
-        h2, h3 {
-            font-size: var(--mf-type-section); /* 🎯 1.3 -> 1.2로 살짝 압축 */
-            font-weight: 700;
-            color: var(--text) !important;
-            margin-bottom: 16px !important; /* 🎯 30px -> 16px로 대폭 축소 */
-        }
-
-        label {
-            font-size: var(--mf-type-support); /* 🎯 0.95 -> 0.9로 조절 */
-            font-weight: 600;
-            color: var(--text-muted) !important;
-            margin-bottom: 6px !important; /* 🎯 10px -> 6px로 축소 */
-        }
-
-        input[type="text"],
-        input[type="number"],
-        select,
-        textarea {
-            width: 100%;
-            min-height: 48px !important; /* 🎯 56px -> 48px로 최적화 */
-            padding: 0 16px !important;
-            font-size: var(--mf-type-body); /* 🎯 1.05 -> 1rem으로 조절 */
-            color: var(--text);
-            background-color: #f9fafb !important;
-            border: 1px solid transparent !important;
-            border-radius: 14px !important;
-            box-sizing: border-box;
-            transition: all 0.2s ease;
-            outline: none !important;
-            appearance: none;
-            -webkit-appearance: none;
-        }
-
-        input:hover, select:hover, textarea:hover {
-            background-color: #f2f4f6 !important;
-        }
-
-        input:focus, select:focus, textarea:focus {
-            background-color: #ffffff !important;
-            border-color: var(--primary) !important;
-            box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.12) !important;
-        }
-
-        textarea {
-            height: 90px !important;
-            padding: 12px 16px !important;
-            line-height: 1.4;
-        }
-
-        button.age-button {
-            width: 48px !important;
-            height: 48px !important;
-            border-radius: 12px !important;
-            border: none !important;
-            background-color: #f2f4f6 !important;
-            color: #4e5968 !important;
-            font-size: 1.3rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        button.age-button:hover {
-            background-color: #e5e8eb !important;
-            color: #191f28 !important;
-        }
-
-        button.action-primary {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            box-sizing: border-box;
-            min-width: 180px;
-            height: 48px !important;
-            padding: 0 24px !important;
-            background: var(--primary) !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 14px !important;
-            font-size: var(--mf-type-action);
-            font-weight: 600;
-            cursor: pointer;
-            box-shadow: none !important;
-            transition: all 0.18s ease;
-            flex: 0 0 auto;
-        }
-
-        button.action-primary:hover {
-            background: #1b64da !important;
-            transform: translateY(-1px);
-        }
-
-        button.action-secondary {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            box-sizing: border-box;
-            min-width: 140px;
-            height: 48px !important;
-            padding: 0 18px !important;
-            background: #e5e8eb !important;
-            color: #4e5968 !important;
-            border-radius: 14px !important;
-            font-weight: 600;
-            border: none !important;
-            flex: 0 0 auto;
-        }
-
-        select {
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%234e5968' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
-            background-repeat: no-repeat !important;
-            background-position: right 18px center !important;
-            background-size: 16px !important;
-        }
-
-        .input-row {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 20px !important;
-            margin-bottom: 20px !important;
-        }
-
-        .input-row .field {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .age-control input {
-            min-height: 56px !important;
-            border-radius: 14px !important;
-        }
-
-        .theme-toggle-floating {
-            position: fixed;
-            top: 18px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 3000;
-            border: 1px solid var(--border);
-            background: var(--card);
-            color: var(--text);
-            border-radius: 999px;
-            min-height: 44px;
-            padding: 10px 14px;
-            font-size: var(--mf-type-support);
-            font-weight: 700;
-            letter-spacing: 0;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 8px 20px rgba(15,23,42,0.16);
-            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
-        }
-
-        .theme-toggle-floating:hover { transform: translateX(-50%) translateY(-1px); }
-        .theme-toggle-floating:active { transform: translateX(-50%) scale(0.98); }
-
         .confirm-toast {
             position: fixed;
             left: 50%;
@@ -245,513 +70,89 @@
             color: #fff;
         }
 
-        body {
-            font-family: var(--font-ui);
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0 auto;
-            padding: 12px 16px;
-            width: min(100%, 1280px);
-            min-height: 100vh;
-            height: auto;
-            display: flex;
-            flex-direction: column;
-            overflow-x: hidden;
-            overflow-y: auto;
-            box-sizing: border-box;
-        }
-
-        header {
-            text-align: center;
-            margin-bottom: 12px;
-        }
-
-        h1 { font-size: 1.7rem; color: var(--primary); margin: 0; }
-        p { margin: 4px 0 0; color: #86868b; }
-        [data-theme="dark"] p { color: #9aa3b2; }
-
-        .main-container {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 14px;
-            height: auto;
-        }
-
-        .card {
-            background: var(--card);
-            border-radius: 20px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-            overflow: hidden;
-            transition: box-shadow 0.25s ease;
-        }
-
-        .card:hover {
-            box-shadow: 0 10px 28px rgba(0,0,0,0.1);
-        }
-
-        .step-panel {
-            overflow: hidden;
-            max-height: 0;
-            opacity: 0;
-            transform: translateY(-12px);
-            transition: max-height 0.65s cubic-bezier(0.4, 0.0, 0.2, 1), opacity 0.45s ease, transform 0.45s ease, padding 0.35s ease;
-            padding: 0 16px;
-        }
-
-        .step-panel.expanded {
-            max-height: 1800px;
-            opacity: 1;
-            transform: translateY(0);
-            padding: 16px;
-        }
-
-        .step-panel.collapsed {
-            max-height: 0;
-            opacity: 0;
-            transform: translateY(-12px);
-            padding-top: 0;
-            padding-bottom: 0;
-        }
-
-        h2 { font-size: 1.16rem; margin-bottom: 12px; border-left: 5px solid var(--primary); padding-left: 10px; }
-
-        .survey-progress {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 10px;
-            padding: 0 8px;
-            min-height: 50px;
-        }
-
-        .survey-progress::before {
-            content: '';
-            position: absolute;
-            left: 70px;
-            right: 70px;
-            top: 50%;
-            height: 6px;
-            background: rgba(59, 130, 246, 0.18);
-            border-radius: 999px;
-            transform: translateY(-50%);
-            z-index: 0;
-        }
-
-        .progress-fill {
-            position: absolute;
-            left: 70px;
-            top: 50%;
-            width: 50%;
-            height: 6px;
-            background: linear-gradient(90deg, var(--primary), var(--primary));
-            border-radius: 999px;
-            transform: translateY(-50%);
-            z-index: 0;
-            transition: width 0.65s cubic-bezier(0.4, 0.0, 0.2, 1);
-        }
-
-        .progress-step {
-            position: relative;
-            z-index: 1;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 150px;
-        }
-
-        .progress-circle {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            border: 2px solid #cbd5e1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #ffffff;
-            color: #64748b;
-            font-weight: 700;
-            transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
-        }
-
-        .progress-step.active .progress-circle {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: #ffffff;
-            box-shadow: 0 14px 32px rgba(0, 122, 255, 0.2);
-        }
-
-        .progress-label {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            color: #475569;
-            font-size: var(--mf-type-support);
-        }
-
-        .progress-label strong {
-            color: var(--text);
-            font-size: var(--mf-type-support);
-        }
-
-        @media screen and (max-width: 768px) {
-            .survey-progress {
-                flex-direction: column;
-                align-items: stretch;
-                padding: 0;
-                min-height: auto;
-            }
-
-            .survey-progress::before,
-            .progress-fill {
-                left: 20px;
-                right: 20px;
-            }
-        }
-
-        /* 입력 폼 스타일 */
-        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
-        .field { display: flex; flex-direction: column; gap: 5px; }
-        label { font-weight: 600; font-size: var(--mf-type-support); }
-        input, select, textarea {
-            padding: 12px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            font-size: var(--mf-type-body);
-            background: #f9f9f9;
-        }
-
-        .age-control {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .age-control input {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .age-button {
-            width: 46px;
-            height: 46px;
-            border: 1px solid rgba(0, 0, 0, 0.08);
-            border-radius: 14px;
-            background: #ffffff;
-            color: var(--text);
-            font-size: 1.4rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: transform 0.1s ease, background-color 0.2s ease, border-color 0.2s ease;
-        }
-
-        .age-button:active {
-            transform: scale(0.98);
-        }
-
-        [data-theme="dark"] .age-button {
-            background: #1f2937;
-            border-color: rgba(148, 163, 184, 0.16);
-            color: var(--text);
-        }
-        [data-theme="dark"] input,
-        [data-theme="dark"] select,
-        [data-theme="dark"] textarea {
-            background: #0f172a !important;
-            color: var(--text) !important;
-            border-color: #334155 !important;
-            -webkit-text-fill-color: var(--text);
-            caret-color: var(--text);
-            color-scheme: dark;
-        }
-
-        [data-theme="dark"] input:focus,
-        [data-theme="dark"] select:focus,
-        [data-theme="dark"] textarea:focus {
-            outline: none;
-            border-color: var(--primary);
-            background: #111827 !important;
-            color: var(--text) !important;
-            -webkit-text-fill-color: var(--text);
-        }
-
-        [data-theme="dark"] input::placeholder,
-        [data-theme="dark"] textarea::placeholder {
-            color: #94a3b8;
-        }
-
-        [data-theme="dark"] select option,
-        [data-theme="dark"] select optgroup {
-            background: #0f172a;
-            color: var(--text);
-        }
-
-        /* 필수 항목 표시 스타일 */
-        .required-mark {
-            color: #ff3b30;
-            margin-left: 3px;
-        }
-
-        /* 증상 체크 리스트 */
-        .symptom-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        .check-item {
-            display: flex;
-            align-items: center;
-            padding: 12px;
-            background: #f2f2f7;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .check-item.disabled {
-            opacity: 0.45;
-            pointer-events: none;
-            background: #ececf0;
-        }
-        [data-theme="dark"] .check-item { background: #1f2937; }
-        [data-theme="dark"] .check-item.disabled { background: #111827; }
-        [data-theme="dark"] .btn-prev { background: #334155; color: #e2e8f0; }
-
-        .check-item input { width: 20px; height: 20px; margin-right: 12px; }
-        .check-item:active { background: #e5e5ea; }
-
-        /* Symptom header + prominent none option */
-        .symptom-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 12px;
-        }
-
-        .symptom-header h2 { margin: 0; font-size: 1.05rem; }
-
-        .symptom-none.prominent {
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 16px;
-            border-radius: 14px;
-            background: linear-gradient(90deg, rgba(0,122,255,0.12), rgba(0,122,255,0.06));
-            border: 1px solid rgba(0,122,255,0.18);
-            font-weight: 700;
-            color: var(--primary);
-        }
-
-        .symptom-none.prominent input[type="checkbox"] {
-            width: 22px;
-            height: 22px;
-            margin-top: 0;
-            accent-color: var(--primary);
-        }
-
-        @media screen and (max-width: 768px) {
-            .symptom-header { flex-direction: column; align-items: flex-start; gap: 8px; }
-        }
-
-        /* 하단 버튼 */
-        .footer-btns {
-            margin-top: 8px;
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            padding-bottom: 8px;
-            align-items: center;
-            flex-wrap: nowrap;
-        }
-
-        .btn {
-            padding: 15px 50px;
-            border-radius: 15px;
-            border: none;
-            font-size: var(--mf-type-section);
-            font-weight: 700;
-            cursor: pointer;
-            transition: transform 0.1s;
-        }
-
-        .btn:active { transform: scale(0.98); }
-        .btn-prev { background: #e5e5ea; color: #3a3a3c; text-decoration: none; display: inline-block; text-align: center; }
-        .btn-next { background: var(--primary); color: white; }
-
-        @media screen and (max-width: 768px) {
-            body {
-                width: 100%;
-                min-height: 100dvh;
-                height: auto;
-                max-width: 100vw;
-                padding: 12px;
-                overflow-x: hidden;
-                overflow-y: auto;
-            }
-
-            header {
-                margin-bottom: 12px;
-            }
-
-            h1 {
-                font-size: 1.4rem;
-            }
-
-            .main-container {
-                grid-template-columns: 1fr;
-                height: auto;
-                gap: 12px;
-            }
-
-            .card {
-                padding: 14px;
-            }
-
-            .input-row {
-                grid-template-columns: 1fr;
-                gap: 10px;
-            }
-
-            .symptom-grid {
-                grid-template-columns: 1fr;
-            }
-
-            input, select, textarea {
-                min-height: 48px;
-                box-sizing: border-box;
-            }
-
-            .footer-btns {
-                flex-direction: column;
-                gap: 10px;
-                padding-bottom: 16px;
-            }
-
-            .btn {
-                width: 100%;
-                min-height: 48px;
-                padding: 12px 16px;
-                font-size: var(--mf-type-body);
-                box-sizing: border-box;
-            }
-        }
-
     </style>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/screening-intake.css">
+    <script src="/static/js/screening-flow.js"></script>
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
-<body class="mf-patient mf-survey">
+<body class="mf-patient mf-survey mf-eye-survey">
 {% set ui_step = 4 %}{% include "_guided_header.html" %}
 
-    <header>
-        <h1 data-i18n="survey_title">📋 안구 건강 정밀 문진</h1>
-        <p data-i18n="survey_instruction">정확한 AI 분석을 위해 현재 상태를 솔직하게 답변해 주세요.</p>
-    </header>
-
-    <div class="survey-progress">
-        <div class="progress-fill" id="progressFill"></div>
-        <div class="progress-step active" id="progressStep1">
-            <div class="progress-circle">1</div>
-            <div class="progress-label"><strong>기본 정보</strong><span>1단계 입력</span></div>
-        </div>
-        <div class="progress-step" id="progressStep2">
-            <div class="progress-circle">2</div>
-            <div class="progress-label"><strong>증상 문진</strong><span>2단계 선택</span></div>
-        </div>
-    </div>
-
-    <div id="mf-content" class="main-container">
-        <div class="card step-card" id="info-card">
-            <div class="step-panel expanded" id="step1Panel">
-                <h2>👤 기본 정보</h2>
-                <div class="input-row">
-                    <div class="field">
-                        <label data-i18n="label_age">나이<span class="required-mark">*</span></label>
+    <main id="mf-content" class="eye-intake-page">
+        <h1 data-i18n="survey_title">안구 건강 정밀 문진</h1>
+        <div class="eye-intake-columns">
+            <section class="section" id="info-card">
+                <h2>기본 정보</h2>
+                <div class="personal-grid">
+                <div class="field">
+                        <label for="user-age" data-i18n="label_age">나이<span class="required-mark">*</span></label>
                         <div class="age-control">
                             <button type="button" class="age-button" onclick="changeAge(-1)" aria-label="나이 감소">−</button>
                             <input type="number" id="user-age" placeholder="세" required min="8" max="120" inputmode="numeric" pattern="[0-9]*">
                             <button type="button" class="age-button" onclick="changeAge(1)" aria-label="나이 증가">+</button>
                         </div>
                     </div>
-                    <div class="field">
-                        <label data-i18n="label_gender">성별</label>
-                        <select id="user-gender">
+                <div class="field">
+                        <label for="user-gender" data-i18n="label_gender">성별</label>
+                        <select id="user-gender"><option value="">선택하세요</option>
                             <option value="남성">남성</option>
                             <option value="여성">여성</option>
                         </select>
                     </div>
-                </div>
-
-                <div class="field" style="margin-bottom: 18px;">
-                    <label data-i18n="label_wearing_glasses">안경/렌즈 착용 유무</label>
-                    <select id="user-wearing">
-                        <option value="미착용">미착용</option>
-                        <option value="안경 착용">안경 착용</option>
-                        <option value="콘택트렌즈 착용">콘택트렌즈 착용</option>
-                    </select>
-                </div>
-
-                <div class="field" style="margin-bottom: 18px;">
-                    <label data-i18n="label_vision_correction">현재 교정시력 (선택)</label>
-                    <div class="input-row">
-                        <div class="field">
-                            <label data-i18n="label_vision_left">좌안(L)</label>
-                            <input type="number" id="vision-left" step="0.1" min="0" max="3.0" placeholder="예: 1.0">
-                        </div>
-                        <div class="field">
-                            <label data-i18n="label_vision_right">우안(R)</label>
-                            <input type="number" id="vision-right" step="0.1" min="0" max="3.0" placeholder="예: 1.0">
-                        </div>
-                    </div>
-                </div>
-
-                <h2>🏥 병력 및 생활 습관</h2>
-                <div class="field" style="margin-bottom: 18px;">
-                    <label data-i18n="label_conditions">기저질환 (당뇨, 고혈압 등)</label>
-                    <textarea id="user-conditions" rows="2" placeholder="예: 당뇨(5년차), 고혈압 약 복용 중"></textarea>
-                </div>
-
-                <div class="input-row" style="margin-bottom: 18px;">
-                    <div class="field">
-                        <label data-i18n="label_surgery_history">안구 수술 이력</label>
-                        <input id="user-surgery" type="text" placeholder="수술명 및 시기 작성">
-                    </div>
-                    <div class="field">
-                        <label data-i18n="label_allergy">약물/음식 알레르기</label>
-                        <input id="user-allergy" type="text" placeholder="알레르기 원인과 반응 작성">
-                    </div>
-                </div>
-
-                <div class="input-row">
-                    <div class="field">
-                        <label data-i18n="label_smoking">흡연 유무</label>
-                        <select id="user-smoking">
+                <div class="field">
+                        <label for="user-smoking" data-i18n="label_smoking">흡연 유무</label>
+                        <select id="user-smoking"><option value="">선택하세요</option>
                             <option value="비흡연">비흡연</option>
                             <option value="흡연">흡연</option>
                         </select>
                     </div>
-                    <div class="field">
-                        <label data-i18n="label_drinking">음주 빈도</label>
-                        <select id="user-drinking">
+                <div class="field">
+                        <label for="user-drinking" data-i18n="label_drinking">음주 빈도</label>
+                        <select id="user-drinking"><option value="">선택하세요</option>
                             <option value="안함">안함</option>
                             <option value="가끔">가끔</option>
                             <option value="자주">자주</option>
                         </select>
                     </div>
+                <div class="field">
+                    <label for="user-conditions" data-i18n="label_conditions">기저질환 (당뇨, 고혈압 등)</label>
+                    <textarea id="user-conditions" rows="2" placeholder="예: 당뇨(5년차), 고혈압 약 복용 중"></textarea>
                 </div>
-            </div>
-        </div>
-
-        <div class="card step-card" id="symptom-card">
-            <div class="step-panel collapsed" id="step2Panel">
-                <div class="symptom-header">
-                    <h2>👁️ 현재 안구 증상 (해당되는 항목 모두 체크)</h2>
-                    <label class="symptom-none check-item prominent"><input type="checkbox" id="symptom-none" class="symptom-check" value="증상 없음(건강함)"> 증상 없음(건강함)</label>
+                <div class="field">
+                        <label for="user-allergy" data-i18n="label_allergy">약물/음식 알레르기</label>
+                        <input id="user-allergy" type="text" placeholder="알레르기 원인과 반응 작성">
+                    </div>
                 </div>
+            </section>
+            <section class="section" id="symptom-card">
+                <h2>안구 문진</h2>
+                <div class="eye-info-grid">
+                <div class="field">
+                    <label for="user-wearing" data-i18n="label_wearing_glasses">안경/렌즈 착용 유무</label>
+                    <select id="user-wearing"><option value="">선택하세요</option>
+                        <option value="미착용">미착용</option>
+                        <option value="안경 착용">안경 착용</option>
+                        <option value="콘택트렌즈 착용">콘택트렌즈 착용</option>
+                    </select>
+                </div>
+                <div class="field">
+                            <label for="vision-left" data-i18n="label_vision_left">좌안(L)</label>
+                            <input type="number" id="vision-left" step="0.1" min="0" max="3.0" placeholder="예: 1.0">
+                        </div>
+                <div class="field">
+                            <label for="vision-right" data-i18n="label_vision_right">우안(R)</label>
+                            <input type="number" id="vision-right" step="0.1" min="0" max="3.0" placeholder="예: 1.0">
+                        </div>
+                <div class="field">
+                        <label for="user-surgery" data-i18n="label_surgery_history">안구 수술 이력</label>
+                        <input id="user-surgery" type="text" placeholder="수술명 및 시기 작성">
+                    </div>
+                </div>
+                <fieldset><legend>현재 안구 증상</legend>
                 <div class="symptom-grid">
+                    <label class="symptom-none check-item prominent"><input type="checkbox" id="symptom-none" class="symptom-check" value="증상 없음(건강함)"> 증상 없음(건강함)</label>
                     <label class="check-item"><input type="checkbox" class="symptom-check" value="시력이 예전보다 잘 안 보임"> 시력이 예전보다 잘 안 보임</label>
                     <label class="check-item"><input type="checkbox" class="symptom-check" value="사물이 흐리거나 흔들려 보임"> 사물이 흐리거나 흔들려 보임</label>
                     <label class="check-item"><input type="checkbox" class="symptom-check" value="선이나 사물이 휘어 보임"> 선이나 사물이 휘어 보임</label>
@@ -765,21 +166,19 @@
                     <label class="check-item"><input type="checkbox" class="symptom-check" value="자고 나면 눈꼽이 많이 생김"> 자고 나면 눈꼽이 많이 생김</label>
                     <label class="check-item"><input type="checkbox" class="symptom-check" value="빛이 번져 보이거나 눈부심이 심함"> 빛이 번져 보이거나 눈부심이 심함</label>
                 </div>
+
+                </fieldset>
                 <div class="field" style="margin-top: 18px;">
-                    <label data-i18n="label_other_notes">기타 불편한 점</label>
+                    <label for="user-other-notes" data-i18n="label_other_notes">기타 불편한 점</label>
                     <textarea id="user-other-notes" rows="2" placeholder="위 항목 외에 안구에 불편한 점이 있다면 적어주세요."></textarea>
                 </div>
-            </div>
+            </section>
         </div>
-    </div>
-
-    <div class="footer-btns">
-        <button class="action-secondary" onclick="location.href='login.html'">이전으로 (본인인증)</button>
-        <button class="action-secondary" id="backToStep1" onclick="goToStep(1)" style="display:none;">이전 단계</button>
-        <button class="action-primary" id="goToStep2" onclick="nextToSymptoms()">다음 단계</button>
-        <button class="action-primary" id="submitSurveyButton" onclick="submitSurvey()" style="display:none;">문진 완료 및 AI 검사 시작</button>
-
-    </div>
+        <footer class="eye-actions">
+            <button type="button" class="btn-back" onclick="location.href='/login'">이전으로 (본인인증)</button>
+            <button type="button" class="btn-primary" id="submitSurveyButton" onclick="submitSurvey()">문진 완료 및 AI 검사 시작</button>
+        </footer>
+    </main>
 
     <div id="confirm-toast" class="confirm-toast" role="dialog" aria-modal="true" aria-live="assertive">
         <div id="confirm-toast-message" class="confirm-toast-message"></div>
@@ -893,10 +292,6 @@
             ageInput.value = current;
         }
 
-        function nextToSymptoms() {
-            goToStep(2);
-        }
-
         function updateSymptomOptions() {
             const noneCheckbox = document.getElementById('symptom-none');
             const symptomItems = Array.from(document.querySelectorAll('.symptom-check:not(#symptom-none)'));
@@ -934,75 +329,6 @@
         bindSymptomOptions();
         updateSymptomOptions();
 
-        function updateProgress(step) {
-            const fill = document.getElementById('progressFill');
-            const step1 = document.getElementById('progressStep1');
-            const step2 = document.getElementById('progressStep2');
-            if (fill) {
-                fill.style.width = step === 1 ? '50%' : '100%';
-            }
-            if (step1) {
-                step1.classList.toggle('active', step >= 1);
-            }
-            if (step2) {
-                step2.classList.toggle('active', step === 2);
-            }
-        }
-
-        function goToStep(step) {
-            const step1Panel = document.getElementById('step1Panel');
-            const step2Panel = document.getElementById('step2Panel');
-            const nextButton = document.getElementById('goToStep2');
-            const backButton = document.getElementById('backToStep1');
-            const submitButton = document.getElementById('submitSurveyButton');
-            if (step === 2 && !validateStep1()) return;
-
-            if (step1Panel && step2Panel) {
-                step1Panel.classList.toggle('expanded', step === 1);
-                step1Panel.classList.toggle('collapsed', step !== 1);
-                step2Panel.classList.toggle('expanded', step === 2);
-                step2Panel.classList.toggle('collapsed', step !== 2);
-            }
-
-            if (nextButton) {
-                nextButton.style.display = step === 1 ? 'inline-flex' : 'none';
-            }
-            if (backButton) {
-                backButton.style.display = step === 2 ? 'inline-flex' : 'none';
-            }
-            if (submitButton) {
-                submitButton.style.display = step === 2 ? 'inline-flex' : 'none';
-            }
-
-            updateProgress(step);
-            if (step === 2) {
-                window.setTimeout(() => {
-                    const target = document.getElementById('step2Panel');
-                    target && target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 50);
-            }
-        }
-
-        function validateStep1() {
-            const ageInput = document.getElementById('user-age');
-            if (!ageInput || !ageInput.value) {
-                showAlert('정확한 분석을 위해 나이를 입력해 주세요.');
-                ageInput && ageInput.focus();
-                return false;
-            }
-            const age = Number(ageInput.value);
-            if (age < 8) {
-                showAlert('8세 이상만 이용 가능합니다.');
-                ageInput.focus();
-                return false;
-            }
-            return true;
-        }
-
-        document.addEventListener('DOMContentLoaded', function () {
-            goToStep(1);
-        });
-
         function readSessionValue(key) {
             const current = sessionStorage.getItem(key);
             if (current !== null) return current;
@@ -1021,7 +347,7 @@
             const userId = (readSessionValue('user_id') || '').trim();
             
             // 나이 입력 여부 검사
-            if (!ageInput.value) {
+            if (!ageInput.reportValidity()) {
                 await showAlert("정확한 분석을 위해 나이를 입력해 주세요.");
                 ageInput.focus();
                 return;
@@ -1036,6 +362,7 @@
             const ok = await showConfirm("문진 내용을 저장하고 AI 검사 단계로 이동하시겠습니까?", '이동');
             if (ok) {
                 const surveyPayload = {
+                    screening_types: ['eye'],
                     age: ageInput.value,
                     gender: document.getElementById('user-gender').value,
                     wearing: document.getElementById('user-wearing').value,
@@ -1049,6 +376,13 @@
                     other_notes: document.getElementById('user-other-notes').value
                 };
 
+                surveyPayload.eye = {
+                    wearing: surveyPayload.wearing, vision_left: surveyPayload.vision_left,
+                    vision_right: surveyPayload.vision_right, surgery_history: surveyPayload.surgery_history,
+                    symptoms: surveyPayload.symptoms, notes: surveyPayload.other_notes
+                };
+                const allergy = document.getElementById('user-allergy').value.trim();
+                if (allergy) surveyPayload.other_notes = [surveyPayload.other_notes, '알레르기: ' + allergy].filter(Boolean).join(' · ');
                 try {
                     const res = await fetch('/api/survey', {
                         method: 'POST',
@@ -1064,7 +398,9 @@
                         throw new Error(data.message || '문진 저장 실패');
                     }
 
-                    // 결과 리포트 표시용 로컬 저장
+                    ScreeningFlow.begin(['eye']);
+                    if (!ScreeningFlow.acceptSurvey(data)) throw new Error('검사 식별 정보를 확인할 수 없습니다.');
+                    sessionStorage.setItem('screening_survey', JSON.stringify(data.survey));
                     sessionStorage.setItem('user_age', String(surveyPayload.age));
                     localStorage.removeItem('user_age');
                     location.href = '/capture';

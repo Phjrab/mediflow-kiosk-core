@@ -65,21 +65,21 @@
     <script src="/static/js/translations.js"></script>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/screening-intake.css">
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
-<body class="mf-patient mf-survey">
+<body class="mf-patient mf-survey mf-intake">
 {% set ui_step = 4 %}{% include "_guided_header.html" %}
     <main id="mf-content" class="page">
         <header>
             <div>
-                <div class="eyebrow">종합 건강 스크리닝 · 통합 문진</div>
-                <h1>현재 상태를 입력해 주세요</h1>
+                <h1>검사 문진표</h1>
             </div>
             <div id="selected-summary" class="selected-summary"></div>
         </header>
 
         <form id="survey-form">
-            <section class="section">
+            <section class="section personal-info">
                 <h2>기본 정보</h2>
                 <div class="grid three">
                     <div class="field">
@@ -88,7 +88,7 @@
                     </div>
                     <div class="field">
                         <label for="gender">성별</label>
-                        <select id="gender"><option>남성</option><option>여성</option><option>응답하지 않음</option></select>
+                        <select id="gender"><option value="">선택하세요</option><option>남성</option><option>여성</option><option>응답하지 않음</option></select>
                     </div>
                     <div class="field">
                         <label for="conditions">기저질환</label>
@@ -96,11 +96,11 @@
                     </div>
                     <div class="field">
                         <label for="smoking">흡연</label>
-                        <select id="smoking"><option>비흡연</option><option>과거 흡연</option><option>흡연</option></select>
+                        <select id="smoking"><option value="">선택하세요</option><option>비흡연</option><option>과거 흡연</option><option>흡연</option></select>
                     </div>
                     <div class="field">
                         <label for="drinking">음주 빈도</label>
-                        <select id="drinking"><option>안함</option><option>가끔</option><option>자주</option></select>
+                        <select id="drinking"><option value="">선택하세요</option><option>안함</option><option>가끔</option><option>자주</option></select>
                     </div>
                     <div class="field">
                         <label for="common-notes">공통 참고사항</label>
@@ -109,12 +109,13 @@
                 </div>
             </section>
 
+            <div class="questionnaires">
             <section id="eye-section" class="section" hidden>
                 <h2>안구 문진</h2>
                 <div class="grid three">
                     <div class="field">
                         <label for="eye-wearing">안경/렌즈 착용</label>
-                        <select id="eye-wearing"><option>미착용</option><option>안경 착용</option><option>콘택트렌즈 착용</option></select>
+                        <select id="eye-wearing"><option value="">선택하세요</option><option>미착용</option><option>안경 착용</option><option>콘택트렌즈 착용</option></select>
                     </div>
                     <div class="field">
                         <label for="vision-left">좌안 교정시력</label>
@@ -129,7 +130,7 @@
                         <input id="eye-surgery" type="text" placeholder="수술명 및 시기">
                     </div>
                 </div>
-                <fieldset style="margin-top:18px">
+                <fieldset>
                     <legend>현재 안구 증상</legend>
                     <div class="check-grid">
                         <label class="check-item"><input type="checkbox" name="eye-symptoms" value="시야 흐림">시야 흐림</label>
@@ -140,7 +141,7 @@
                         <label class="check-item"><input type="checkbox" name="eye-symptoms" value="분비물">분비물</label>
                     </div>
                 </fieldset>
-                <div class="field" style="margin-top:14px"><label for="eye-notes">기타 안구 불편</label><textarea id="eye-notes"></textarea></div>
+                <div class="field survey-notes"><label for="eye-notes">기타 안구 불편</label><textarea id="eye-notes"></textarea></div>
             </section>
 
             <section id="skin-section" class="section" hidden>
@@ -150,7 +151,7 @@
                     <div class="field"><label for="skin-duration">증상 지속 기간</label><input id="skin-duration" type="text" placeholder="예: 약 2주"></div>
                     <div class="field full"><label for="skin-changes">크기·색상·형태 변화</label><input id="skin-changes" type="text"></div>
                 </div>
-                <fieldset style="margin-top:18px">
+                <fieldset>
                     <legend>현재 피부 증상</legend>
                     <div class="check-grid">
                         <label class="check-item"><input type="checkbox" name="skin-symptoms" value="가려움">가려움</label>
@@ -161,17 +162,17 @@
                         <label class="check-item"><input type="checkbox" name="skin-symptoms" value="출혈">출혈</label>
                     </div>
                 </fieldset>
-                <div class="field" style="margin-top:14px"><label for="skin-notes">기타 피부 불편</label><textarea id="skin-notes"></textarea></div>
+                <div class="field survey-notes"><label for="skin-notes">기타 피부 불편</label><textarea id="skin-notes"></textarea></div>
             </section>
 
             <section id="scalp-section" class="section" hidden>
                 <h2>두피 문진</h2>
                 <div class="grid">
-                    <div class="field"><label for="scalp-site">촬영 위치</label><select id="scalp-site"><option>정수리</option><option>앞머리</option><option>측면</option><option>후두부</option><option>기타</option></select></div>
+                    <div class="field"><label for="scalp-site">촬영 위치</label><select id="scalp-site"><option value="">선택하세요</option><option>정수리</option><option>앞머리</option><option>측면</option><option>후두부</option><option>기타</option></select></div>
                     <div class="field"><label for="scalp-duration">증상 지속 기간</label><input id="scalp-duration" type="text" placeholder="예: 약 3개월"></div>
                     <div class="field full"><label for="scalp-treatment">염색·시술·치료 이력</label><input id="scalp-treatment" type="text"></div>
                 </div>
-                <fieldset style="margin-top:18px">
+                <fieldset>
                     <legend>현재 두피 증상</legend>
                     <div class="check-grid">
                         <label class="check-item"><input type="checkbox" name="scalp-symptoms" value="가려움">가려움</label>
@@ -182,8 +183,9 @@
                         <label class="check-item"><input type="checkbox" name="scalp-symptoms" value="염증 또는 진물">염증 또는 진물</label>
                     </div>
                 </fieldset>
-                <div class="field" style="margin-top:14px"><label for="scalp-notes">기타 두피 불편</label><textarea id="scalp-notes"></textarea></div>
+                <div class="field survey-notes"><label for="scalp-notes">기타 두피 불편</label><textarea id="scalp-notes"></textarea></div>
             </section>
+            </div>
         </form>
 
         <div id="form-error" class="error" role="alert" tabindex="-1"></div>
@@ -201,6 +203,7 @@
         const plan = ScreeningFlow.getPlan();
         if (!plan.length) location.replace('/screening');
 
+        document.querySelector('.questionnaires').style.setProperty('--selected-count', String(plan.length));
         const labels = plan.map((id) => ScreeningFlow.LABELS[id]);
         document.getElementById('selected-summary').textContent = `선택 검사: ${labels.join(' · ')}`;
         plan.forEach((id) => {
@@ -306,10 +309,11 @@
                 const response = await fetch('/api/survey', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user_id: userId, survey })
+                    body: JSON.stringify({ user_id: userId, exam_id: sessionStorage.getItem('screening_exam_id'), survey })
                 });
                 const result = await response.json();
                 if (!response.ok || result.status !== 'ok') throw new Error(result.message || '문진 저장 실패');
+                if (!ScreeningFlow.acceptSurvey(result)) throw new Error('검사 식별 정보를 확인할 수 없습니다.');
                 sessionStorage.setItem('screening_survey', JSON.stringify(result.survey));
                 sessionStorage.setItem('user_age', String(survey.age));
                 ScreeningFlow.goTo(plan[0]);

@@ -2,6 +2,7 @@
 import ast
 import hmac
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 import uuid
 from flask import Flask, jsonify, request, session
@@ -16,6 +17,7 @@ class AdminAuthContractTest(unittest.TestCase):
             function.decorator_list = []
         namespace = dict(session=session, request=request, jsonify=jsonify, hmac=hmac, uuid=uuid,
                          get_admin_config_snapshot=lambda: {}, get_admin_llm_settings_snapshot=lambda: {},
+                         photo_models=SimpleNamespace(choices=lambda: {}),
                          get_ai_control_bootstrap_status=lambda: {}, ADMIN_EDITABLE_CONFIG_KEYS={}, ADMIN_LLM_EDITABLE_KEYS={})
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'eye_server.py', 'exec'), namespace)
         app = Flask(__name__)
