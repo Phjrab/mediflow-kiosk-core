@@ -92,7 +92,7 @@ def post_json(config, suffix, payload):
 
 
 def local_chat_with_receipt(
-    config, system_prompt, user_message, generation=None, *, runtime_expectation=None,
+    config, system_prompt, user_message, generation=None, *, runtime_expectation=None, history=(),
 ):
     if len((system_prompt + user_message).encode('utf-8')) > 24000:
         raise AIError('context_too_long')
@@ -100,10 +100,15 @@ def local_chat_with_receipt(
         generation = GenerationSettings(0, None, None, config.max_tokens, 'legacy_effective')
     if generation.max_tokens > config.max_tokens:
         raise AIError('invalid_generation_config')
+    messages = [{'role': 'system', 'content': system_prompt}]
+    for turn in history[-3:]:
+        if isinstance(turn.get('question'), str) and isinstance(turn.get('answer'), str):
+            messages.extend([{'role': 'user', 'content': turn['question'][:220]},
+                             {'role': 'assistant', 'content': turn['answer'][:360]}])
+    messages.append({'role': 'user', 'content': user_message})
     payload = {
         'model': config.model, 'stream': False,
-        'messages': [{'role': 'system', 'content': system_prompt},
-                     {'role': 'user', 'content': user_message}],
+        'messages': messages,
     }
     payload.update(generation.request_values())
     prompt_digest = hashlib.sha256(system_prompt.encode('utf-8')).hexdigest()
@@ -129,14 +134,14 @@ def local_chat_with_receipt(
         raise AIError('empty_response') from None
 
 
-def local_chat(config, system_prompt, user_message, generation=None):
+def local_chat(config, system_prompt, user_message, generation=None, history=()):
     reply, _receipt = local_chat_with_receipt(
-        config, system_prompt, user_message, generation,
+        config, system_prompt, user_message, generation, history=history,
     )
     return reply
 
 
-def generate_chat(env, system_prompt, user_message, openai_call, gemini_call):
+def generate_chat(env, system_prompt, user_message, openai_call, gemini_call, *, history=()):
     """Dispatch once to the explicitly selected provider, without fallback."""
     provider = provider_from(env)
     if provider == 'local':
@@ -145,7 +150,8 @@ def generate_chat(env, system_prompt, user_message, openai_call, gemini_call):
         # Snapshot once at request admission. A concurrent admin save affects only
         # later requests and cannot alter this payload in flight.
         generation = settings_from_env(env)
-        reply = local_chat(LocalConfig.from_env(env), system_prompt, user_message, generation)
+        args = (LocalConfig.from_env(env), system_prompt, user_message, generation)
+        reply = local_chat(*args, history=history) if history else local_chat(*args)
     elif provider == 'gemini':
         reply = gemini_call(system_prompt, user_message, env)
     else:

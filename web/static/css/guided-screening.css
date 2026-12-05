@@ -54,9 +54,9 @@ body.mf-patient {
 .mf-start .subtitle { color: var(--mf-muted); font-size: 23px; margin-bottom: 32px; max-width: 760px; }
 .mf-start .feature-tags { margin-bottom: 28px; }
 .mf-start .feature-tags span { margin: 0 12px 8px 0; padding: 8px 18px; font-size: 18px; border-radius: 8px; }
-.mf-start .start-section { align-items: flex-start; gap: 14px; }
+.mf-start .start-section { clear: both; align-items: center; gap: 14px; }
 .mf-start .start-section :is(.btn-start,.btn-mobile-access,.btn-kakao-link) { max-width: 520px; width: 100%; min-height: 64px; padding: 16px 24px; font-size: 21px; border-radius: 12px; }
-.mf-start .btn-start { text-align: left; }
+.mf-start .start-section :is(a, button) { text-align: center; }
 .mf-start :is(.btn-mobile-access,.btn-kakao-link) { background: var(--mf-surface); color: var(--mf-ink); border: 1px solid var(--mf-line); box-shadow: none; }
 .mf-start .helper-text { margin-top: 10px; font-size: 18px; color: var(--mf-muted); text-align: left; }
 .mf-start .mf-start-guide { float: right; width: 320px; margin: 0 0 24px 40px; padding: 24px; background: var(--mf-surface); border: 1px solid var(--mf-line); border-radius: var(--mf-radius); }

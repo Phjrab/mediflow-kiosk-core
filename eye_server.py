@@ -134,6 +134,9 @@ import pwd
 from datetime import datetime
 from PIL import Image, ImageOps
 
+from utils import photo_interpretation, photo_models, screening_exam, screening_guidance
+from utils.screening_report_routes import report_routes
+from utils.photo_screening import routes as photo_routes
 import config as config
 from model_loader import initialize_models, get_models
 from utils.ai_config import AIError, LocalConfig, provider_from, validate_llm_settings
@@ -141,8 +144,6 @@ from utils.ai_control_client import client_from_env
 from utils.ai_control_submission import OperationSubmissionStore, validate_operation_gate
 from utils.ai_generation import settings_from_env, store_from_env
 from utils.llm_client import generate_chat
-from utils.chat_context import summarize_result
-from utils.chat_prompt import build_chat_system_prompt
 from utils.gradcam_policy import gradcam_result_state, should_generate_gradcam
 from utils.image_proc import resize_image, enhance_contrast
 from utils.service_control import service_manager_argv
@@ -168,6 +169,13 @@ PILLOW_FALLBACK_LOCK = threading.Lock()
 # [1] Flask 앱 설정
 # ========================================
 app = Flask(__name__, template_folder='web/templates', static_folder='web/static')
+app.register_blueprint(photo_routes)
+app.register_blueprint(report_routes)
+
+
+@app.errorhandler(screening_exam.ExamConflict)
+def exam_changed(error):
+    return jsonify(status='error', message=error.description), 409
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app_secret = os.getenv('EYE_APP_SECRET_KEY', '').strip()
 if not app_secret:
@@ -291,6 +299,7 @@ def load_screening_config():
         role: describe_camera(role)
         for role in CAMERA_ROLE_LABELS
     }
+    photo_models.apply_choices(payload)
     payload['cameras'] = cameras
     payload['camera'] = cameras['webcam']
     return payload
@@ -466,7 +475,15 @@ def _env_serialize_value(value):
     return str(value)
 
 
+env_update_lock = threading.Lock()
+
+
 def apply_env_updates_atomic(updates):
+    with env_update_lock:
+        _write_env_updates(updates)
+
+
+def _write_env_updates(updates):
     """Replace .env only after every update has been validated and staged."""
     if not updates:
         return
@@ -1575,6 +1592,12 @@ def get_report_pdf_font_name() -> str:
         from reportlab.pdfbase.ttfonts import TTFont
     except Exception:
         _REPORT_PDF_FONT_NAME = 'Helvetica'
+        return _REPORT_PDF_FONT_NAME
+
+    suit_path = os.path.join(config.BASE_DIR, 'runtime', 'fonts', 'SUIT-Regular.ttf')
+    if os.path.isfile(suit_path):
+        pdfmetrics.registerFont(TTFont('MediFlowSUIT', suit_path))
+        _REPORT_PDF_FONT_NAME = 'MediFlowSUIT'
         return _REPORT_PDF_FONT_NAME
 
     font_candidates = [
@@ -3220,6 +3243,9 @@ def video_frame():
     """현재 카메라 프레임을 JPEG로 반환"""
     global current_frame
     try:
+        role = request.args.get('camera_role')
+        if role and (role != active_camera_role or camera_observation()['camera_state'] != 'streaming'):
+            return jsonify(message='선택한 카메라의 영상이 준비되면 촬영해 주세요.'), 409
         if current_frame is None:
             # 검정색 더미 프레임 반환
             dummy = np.zeros((480, 640, 3), dtype=np.uint8)
@@ -3320,6 +3346,8 @@ def analyze():
         if decode_error:
             return jsonify({'status': 'error', 'message': decode_error}), 400
 
+        exam_id = data.get('exam_id')
+        ticket = screening_exam.begin_http_analysis(exam_id, 'eye', identifier_hash_id(user_id))
         skip_yolo_for_upload = (capture_source == 'upload' and not mobile_upload_only)
 
         if skip_yolo_for_upload:
@@ -3364,8 +3392,14 @@ def analyze():
         except Exception as save_error:
             analysis['save_warning'] = f'히스토리 저장 실패: {save_error}'
 
+        if ticket:
+            entry = screening_exam.eye_entry(analysis, img_bgr, capture_source or 'camera')
+            analysis.update(screening_exam.finish_analysis(exam_id, 'eye', ticket, entry,
+                                                            reset_eye_pair=data.get('reset_eye_pair') is True))
         return jsonify(analysis), 200
-        
+
+    except screening_exam.ExamConflict:
+        raise
     except Exception as e:
         print(f"[ERROR] /analyze 라우트 실패: {e}")
         return jsonify({'error': str(e)}), 500
@@ -3425,13 +3459,22 @@ def api_survey():
                 'message': '사용자 식별자가 필요합니다.'
             }), 400
 
+        subject = identifier_hash_id(safe_user_id)
+        if session.get('screening_subject') not in (None, subject):
+            raise screening_exam.ExamConflict()
+        if data.get('exam_id') and screening_exam.current(data['exam_id'])['subject'] != subject:
+            raise screening_exam.ExamConflict()
         row_id, normalized_survey = save_survey_record(safe_user_id, survey)
+        exam = screening_exam.record_survey(subject, safe_user_id,
+                                           normalized_survey, data.get('exam_id'))
         return jsonify({
-            'status': 'ok',
+            **exam, 'status': 'ok',
             'survey_id': row_id,
             'user_id': safe_user_id,
             'survey': normalized_survey
         }), 200
+    except screening_exam.ExamConflict:
+        raise
     except Exception as e:
         return jsonify({
             'status': 'error',
@@ -3503,12 +3546,16 @@ def _call_openai_chat(system_prompt, user_message, env=None):
     url = 'https://api.openai.com/v1/chat/completions'
     payload = {
         'model': model_name,
-        'temperature': 0.4,
         'messages': [
             {'role': 'system', 'content': system_prompt},
             {'role': 'user', 'content': user_message}
         ]
     }
+
+    if model_name == 'gpt-6.2-astra':
+        payload['reasoning_effort'] = 'low'
+    else:
+        payload['temperature'] = 0.4
 
     response = requests.post(
         url,
@@ -3615,13 +3662,16 @@ def _call_gemini_chat(system_prompt, user_message, env=None):
 
 def generate_llm_chat_reply(user_message, diagnosis_result):
     env = dict(os.environ)
-    system_prompt = build_chat_system_prompt(summarize_result(diagnosis_result))
+    evidence = dict(diagnosis_result)
+    history = evidence.pop('recent_conversation', []) if provider_from(env) == 'local' else []
+    system_prompt = screening_guidance.prompt(evidence)
     return generate_chat(
         env,
         system_prompt,
         user_message,
         _call_openai_chat,
         _call_gemini_chat,
+        history=history,
     )
 
 
@@ -3658,7 +3708,11 @@ def api_chat():
         if not isinstance(data, dict):
             return jsonify({'status': 'error', 'message': 'JSON object required'}), 400
         user_message = str(data.get('user_message', '')).strip()
-        diagnosis_result = data.get('diagnosis_result', {})
+        exam_id, version = data.get('exam_id'), data.get('version')
+        if exam_id and type(version) is not int:
+            raise screening_exam.ExamConflict()
+        doc = screening_exam.current(exam_id, version) if exam_id else None
+        context = screening_exam.evidence(doc) if doc else screening_guidance.EMPTY
 
         if not user_message:
             return jsonify({
@@ -3672,13 +3726,18 @@ def api_chat():
                 'message': 'user_message is too long (max 2000 chars)'
             }), 400
 
-        reply_text, provider = generate_llm_chat_reply(user_message, diagnosis_result)
-        return jsonify({
-            'status': 'ok',
-            'provider': provider,
-            'reply': reply_text
-        }), 200
+        reply_text, provider = screening_guidance.generate_verified(generate_llm_chat_reply, user_message, doc, context)
+        if doc:
+            screening_exam.append_turn(exam_id, version, doc['turns'], user_message, reply_text)
+        return jsonify(status='ok', provider=provider, reply=reply_text,
+                       exam_id=exam_id, version=version), 200
 
+    except screening_exam.ExamConflict:
+        raise
+    except screening_guidance.AnswerNotGrounded:
+        app.logger.info('Chat response could not be grounded in the current exam')
+        return jsonify(status='error', error_code='insufficient_evidence',
+                       message='이번 검사 기록으로는 그 질문에 신뢰할 만한 답을 드리기 어렵습니다. 궁금한 보고서 문구나 어느 부위가 어떻게 불편한지 알려주시겠어요?'), 422
     except RuntimeError as e:
         return jsonify({
             'status': 'error',
@@ -3692,6 +3751,67 @@ def api_chat():
             'message': '채팅 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
             'error_code': e.code if isinstance(e, AIError) else 'backend_unavailable'
         }), 500
+
+
+@app.post('/api/screening/identity')
+def screening_identity():
+    data = request.get_json(silent=True) or {}
+    identifier = data.get('identifier', '') if isinstance(data, dict) else ''
+    if not isinstance(identifier, str) or not (1 <= len(identifier) <= 254):
+        return jsonify(message='식별 정보를 확인해 주세요.'), 400
+    if not re.fullmatch(r'010(?:-\d{3,4}-\d{4}|\d{8})|[^\s@]+@[^\s@]+\.[^\s@]+', identifier):
+        return jsonify(message='전화번호 또는 이메일 형식을 확인해 주세요.'), 400
+    screening_exam.change_identity(identifier_hash_id(normalize_user_id(identifier)))
+    session['is_admin'] = False
+    session.pop('admin_csrf_token', None)
+    return jsonify(status='ok')
+
+
+@app.post('/api/screening/end')
+def screening_end():
+    data = request.get_json(silent=True) or {}
+    if isinstance(data, dict):
+        screening_exam.end_exam(data.get('exam_id'))
+    return '', 204
+
+
+@app.get('/api/screening/current')
+def screening_current():
+    doc = screening_exam.current(request.args.get('exam_id'))
+    extra = {}
+    kind = request.args.get('photo_opinion')
+    if kind in ('skin', 'scalp'):
+        finding = next((f for f in screening_exam.evidence(doc)['findings'] if f['modality'] == kind), None)
+        extra['photo_opinion'] = photo_interpretation.interpretation(finding) if finding else ''
+    return jsonify(**screening_exam.reference(doc), opinion=doc['opinion'], **extra), 200, {'Cache-Control':'no-store'}
+
+
+@app.post('/api/screening/opinion')
+def screening_opinion():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or type(data.get('version')) is not int:
+        return jsonify(message='검사 버전을 확인해 주세요.'), 400
+    exam_id, version = data.get('exam_id'), data['version']
+    doc, token, opinion = screening_exam.claim_opinion(exam_id, version, retry=data.get('retry') is True,
+                                                       guidance_revision=screening_guidance.GUIDANCE_REVISION)
+    if token:
+        try:
+            evidence = screening_exam.evidence(doc)
+            evidence['recent_conversation'] = []
+            text, provider = screening_guidance.report_opinion(generate_llm_chat_reply, doc, evidence)
+            opinion = {'status':'ready', 'text':text, 'provider':provider}
+        except Exception:
+            app.logger.warning('Screening opinion generation unavailable')
+            opinion = {'status':'failed', 'text':''}
+        opinion['guidance_revision'] = screening_guidance.GUIDANCE_REVISION
+        screening_exam.save_opinion(exam_id, version, token, opinion)
+    return jsonify(**screening_exam.reference(doc), opinion=opinion), 200, {'Cache-Control':'no-store'}
+
+
+@app.post('/api/screening/report.pdf')
+def screening_report_pdf():
+    from utils.screening_report_routes import download_report
+    return download_report()
 
 
 @app.route('/api/report/share', methods=['POST'])
@@ -4091,6 +4211,7 @@ def api_admin_login():
                 }), 503
 
             if hmac.compare_digest(password, ADMIN_LOGIN_PASSWORD):
+                screening_exam.change_identity('admin')
                 session['is_admin'] = True
                 csrf_token = create_admin_csrf_token()
                 record_admin_login_attempt(client_ip, True)
@@ -4122,6 +4243,7 @@ def api_admin_config_get():
         'status': 'ok',
         'config': get_admin_config_snapshot(),
         'editable_keys': list(ADMIN_EDITABLE_CONFIG_KEYS.keys()),
+        'photo_models': photo_models.choices(),
         'llm_settings': get_admin_llm_settings_snapshot(),
         'llm_editable_keys': list(ADMIN_LLM_EDITABLE_KEYS.keys()),
         'ai_control': get_ai_control_bootstrap_status(),
@@ -4355,6 +4477,11 @@ def api_admin_config_update():
 
     try:
         data = request.json or {}
+        photo_updates = data.get('photo_models', {})
+        if not isinstance(photo_updates, dict) or set(photo_updates) - set(photo_models.DEFAULTS):
+            raise ValueError('잘못된 검사 모델 설정입니다.')
+        for modality, choice in photo_updates.items():
+            photo_models.validate_choice(modality, choice)
         updates_raw = data.get('updates') or {}
         llm_updates_raw = data.get('llm_updates') or {}
 
@@ -4363,7 +4490,7 @@ def api_admin_config_update():
         if not isinstance(llm_updates_raw, dict):
             llm_updates_raw = {}
 
-        if not updates_raw and not llm_updates_raw:
+        if not (updates_raw or llm_updates_raw or photo_updates):
             return jsonify({'status': 'error', 'message': '저장할 설정값이 없습니다.'}), 400
 
         casted_updates = {}
@@ -4374,7 +4501,7 @@ def api_admin_config_update():
 
         applied_llm_updates = normalize_admin_llm_updates(llm_updates_raw)
 
-        if not casted_updates and not applied_llm_updates:
+        if not (casted_updates or applied_llm_updates or photo_updates):
             return jsonify({'status': 'error', 'message': '유효한 설정 항목이 없습니다.'}), 400
 
         persisted_updates = dict(casted_updates)
@@ -4384,6 +4511,7 @@ def api_admin_config_update():
         }
         if 'SERVER_IP' in persisted_updates:
             env_updates['SERVER_HOST'] = _env_serialize_value(persisted_updates['SERVER_IP'])
+        env_updates.update({photo_models.SETTING_KEYS[k]: v for k, v in photo_updates.items()})
         env_updates.update(applied_llm_updates)
         apply_env_updates_atomic(env_updates)
         for key, value in persisted_updates.items():

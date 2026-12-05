@@ -30,6 +30,8 @@
         .class-row { min-height: 58px; display: flex; justify-content: space-between; align-items: center; gap: 18px; border-bottom: 1px solid var(--border); }
         .class-name { font-weight: 700; overflow-wrap: anywhere; }
         .class-value { color: var(--sub); font-variant-numeric: tabular-nums; }
+        .photo-opinion { margin: 0 0 22px; }
+        .photo-opinion p { white-space: pre-line; line-height: 1.6; margin: 8px 0; }
         .capture-meta { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .meta-item { padding: 13px; border-radius: 8px; background: var(--bg); }
         .meta-label { color: var(--sub); font-size: var(--mf-type-support); font-weight: 700; margin-bottom: 5px; }
@@ -56,6 +58,7 @@
     <script src="/static/js/translations.js"></script>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/screening-media.css">
     <script defer src="/static/js/ui-shell.js"></script>
 </head>
 <body class="mf-patient mf-screening-result">
@@ -64,22 +67,26 @@
         <header>
             <div>
                 <div class="eyebrow">종합 건강 스크리닝 · 촬영 결과</div>
-                <h1 id="page-title">이미지 확인</h1>
+                <h1 id="page-title">분류 결과</h1>
             </div>
-            <div class="status">모델 연결 전</div>
+            <div class="status">분석 완료</div>
         </header>
 
         <section class="workspace">
             <div class="image-panel"><img id="result-image" alt="촬영 결과 이미지"></div>
             <div class="result-panel">
-                <h2>분석 클래스</h2>
-                <p class="result-intro">현재 구성 파일에 등록된 임시 클래스입니다.</p>
+                <section class="photo-opinion" aria-labelledby="opinion-heading">
+                    <h2 id="opinion-heading">종합 소견</h2>
+                    <p id="photo-opinion" role="status">이번 검사 소견을 불러오고 있습니다.</p>
+                </section>
+                <h2>분류 점수</h2>
+                <p class="result-intro"></p>
                 <div id="class-list" class="class-list"></div>
                 <div class="capture-meta">
                     <div class="meta-item"><div class="meta-label">검사 영역</div><div id="modality-label" class="meta-value"></div></div>
                     <div class="meta-item"><div class="meta-label">입력 방식</div><div id="source-label" class="meta-value"></div></div>
                 </div>
-                <div class="notice">학습 모델과 클래스 매핑이 확정되면 이 영역에 예측 결과와 신뢰도, 근거 시각화를 연결합니다. 현재는 촬영 결과만 저장되며 질환 판정은 수행하지 않습니다.</div>
+                <div class="notice">점수는 입력 사진이 각 학습 범주와 얼마나 유사한지 나타냅니다. 실제 질환 확률이나 확진 결과로 해석할 수 없습니다.</div>
             </div>
         </section>
 
@@ -95,46 +102,64 @@
         const plan = ScreeningFlow.getPlan();
         if (!['skin', 'scalp'].includes(active) || !plan.includes(active)) location.replace('/screening');
 
+        async function showPhotoOpinion() {
+            const output = document.getElementById('photo-opinion');
+            const id = sessionStorage.getItem('screening_exam_id');
+            const version = Number(sessionStorage.getItem('screening_exam_version'));
+            if (id && version) {
+                try {
+                    const query = new URLSearchParams({exam_id: id, photo_opinion: active});
+                    const response = await fetch('/api/screening/current?' + query, {cache: 'no-store'});
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.exam_id === id && data.version === version && data.photo_opinion
+                            && sessionStorage.getItem('screening_exam_id') === id
+                            && Number(sessionStorage.getItem('screening_exam_version')) === version) {
+                            output.textContent = data.photo_opinion;
+                            return;
+                        }
+                    }
+                } catch { /* The final report can retry with the current exam reference. */ }
+            }
+            output.textContent = '현재 검사에 연결된 소견을 불러오지 못했습니다. 통합 결과 보기에서 다시 확인해 주세요.';
+        }
+
         const captureKey = `screening_capture_${active}`;
         const captureData = sessionStorage.getItem(captureKey) || '';
         if (!captureData) location.replace('/screening/capture');
 
-        ScreeningFlow.markCompleted(active);
-        document.getElementById('result-image').src = captureData;
-        document.getElementById('retake-button').addEventListener('click', () => location.href = '/screening/capture');
-        document.getElementById('continue-button').addEventListener('click', () => ScreeningFlow.continueFlow());
-
-        ScreeningFlow.getConfig().then((config) => {
-            const modality = (config.modalities || []).find((item) => item.id === active) || {};
-            const label = modality.label || ScreeningFlow.LABELS[active];
-            document.getElementById('page-title').textContent = `${label} 이미지 확인`;
+        const result = JSON.parse(sessionStorage.getItem(`screening_prediction_${active}`) || 'null');
+        if (!result || result.modality !== active || !captureData) {
+            location.replace('/screening/capture');
+        } else {
+            ScreeningFlow.markCompleted(active);
+            showPhotoOpinion();
+            const label = ScreeningFlow.LABELS[active];
+            document.getElementById('result-image').src = captureData;
+            document.getElementById('page-title').textContent = label + ' 분류 결과';
             document.getElementById('modality-label').textContent = label;
-            document.getElementById('source-label').textContent = (sessionStorage.getItem(`screening_capture_source_${active}`) === 'camera') ? '카메라' : '이미지 업로드';
-
-            const classList = document.getElementById('class-list');
-            const classes = Array.isArray(modality.classes) ? modality.classes : [];
-            classList.innerHTML = '';
-            classes.forEach((className) => {
+            document.getElementById('source-label').textContent = sessionStorage.getItem(`screening_capture_source_${active}`) === 'camera' ? '카메라' : '이미지 업로드';
+            const hasNormal = ['정상', '양호'].some(label => Object.hasOwn(result.scores, label));
+            document.querySelector('.result-intro').textContent = result.model_name
+                + (hasNormal ? '' : ' · 정상 또는 양호 항목이 없는 모델입니다.');
+            for (const [name, score] of Object.entries(result.scores).sort((a, b) => b[1] - a[1])) {
                 const row = document.createElement('div');
                 row.className = 'class-row';
-                const name = document.createElement('span');
-                name.className = 'class-name';
-                name.textContent = className;
+                const title = document.createElement('span');
+                title.className = 'class-name';
+                title.textContent = name;
                 const value = document.createElement('span');
                 value.className = 'class-value';
-                value.textContent = '--';
-                row.append(name, value);
-                classList.appendChild(row);
-            });
-            if (!classes.length) classList.textContent = '등록된 클래스가 없습니다.';
-
+                value.textContent = (score * 100).toFixed(1) + '%';
+                row.append(title, value);
+                document.getElementById('class-list').append(row);
+            }
+            document.getElementById('retake-button').onclick = () => location.href = '/screening/capture';
             const next = ScreeningFlow.nextPending();
-            document.getElementById('continue-button').textContent = next
-                ? `다음 검사: ${ScreeningFlow.LABELS[next]}`
-                : '통합 결과 보기';
-        }).catch(() => {
-            document.getElementById('class-list').textContent = '검사 설정을 불러오지 못했습니다.';
-        });
+            const button = document.getElementById('continue-button');
+            button.textContent = next ? '다음 검사 · ' + ScreeningFlow.LABELS[next] : '통합 결과 보기';
+            button.onclick = () => ScreeningFlow.continueFlow();
+        }
     </script>
     <script src="/static/js/timeout.js"></script>
 </body>

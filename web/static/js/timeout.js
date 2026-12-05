@@ -11,6 +11,11 @@
 
   // expose session init globally
   window.initializeMasterSession = function() {
+        const priorExam = sessionStorage.getItem('screening_exam_id');
+        if (priorExam) {
+            const endBody = new Blob([JSON.stringify({exam_id: priorExam})], {type:'application/json'});
+            navigator.sendBeacon('/api/screening/end', endBody);
+        }
     try { sessionStorage.clear(); } catch (e) { console.warn('[Session Init] sessionStorage.clear failed', e); }
     CACHE_KEYS.forEach(k=>{ try { localStorage.removeItem(k); } catch(e){ console.warn('[Session Init] remove failed', k, e); } });
     console.log('[Session Init] session cleared');

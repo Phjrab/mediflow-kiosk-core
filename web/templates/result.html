@@ -478,6 +478,7 @@
     </style>
     <link rel="stylesheet" href="/static/css/mediflow-tokens.css">
     <link rel="stylesheet" href="/static/css/guided-screening.css">
+    <link rel="stylesheet" href="/static/css/screening-media.css">
     <script defer src="/static/js/ui-shell.js"></script>
     <link rel="stylesheet" href="/static/css/chat-widget.css">
     <script defer src="/static/js/chat-widget.js"></script>
@@ -1127,7 +1128,7 @@
         async function generateReport() {
             if (isLatestDataReady()) {
                 localStorage.setItem('data_updated', 'true');
-                window.location.href = '/report';
+                window.location.href = sessionStorage.getItem('screening_exam_id') ? '/screening/summary' : '/report';
             } else {
                 localStorage.setItem('data_updated', 'false');
                 refreshReportAvailability();
@@ -1148,6 +1149,10 @@
             nextButton.textContent = next
                 ? `다음 검사: ${ScreeningFlow.LABELS[next]}`
                 : '통합 결과 보기';
+            if (sessionStorage.getItem('screening_exam_id')) {
+                // The guided route issues one report after the selected examinations.
+                document.getElementById('btn-generate-report').hidden = true;
+            }
             nextButton.hidden = false;
             nextButton.addEventListener('click', () => ScreeningFlow.continueFlow());
         }

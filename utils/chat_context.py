@@ -33,5 +33,16 @@ def summarize_result(value):
             result[side] = eye(value[side])
     if not any(result.get(side) for side in ('left_eye', 'right_eye')):
         result['single_eye'] = eye(value)
-    result['availability'] = 'provided' if any(result.get(k) for k in ('left_eye', 'right_eye', 'single_eye')) else 'unavailable'
+    for kind in ('skin', 'scalp'):
+        raw = value.get(kind)
+        if not isinstance(raw, dict) or not isinstance(raw.get('model_id'), str):
+            continue
+        from .photo_models import MODELS
+        model = MODELS.get(raw['model_id'])
+        scores = raw.get('scores')
+        if not model or model['modality'] != kind or not isinstance(scores, dict) or set(scores) != set(model['classes']):
+            continue
+        if all(type(n) in (int, float) and math.isfinite(n) and 0 <= n <= 1 for n in scores.values()):
+            result[kind] = {'model': model['title'], 'scores': scores, 'score_unit': 'fraction'}
+    result['availability'] = 'provided' if any(result.get(k) for k in ('left_eye', 'right_eye', 'single_eye', 'skin', 'scalp')) else 'unavailable'
     return result
