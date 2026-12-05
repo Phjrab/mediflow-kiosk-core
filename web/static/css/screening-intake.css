@@ -49,7 +49,7 @@ body.mf-select, body.mf-intake, body.mf-eye-survey { padding-bottom: 0; }
 .mf-intake .check-item input { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; }
 .mf-intake .check-item:has(input:checked) { background: var(--mf-soft); border-color: var(--mf-teal); }
 .mf-intake .footer { margin-top: 14px; padding-top: 12px; }
-.mf-intake .footer .btn { min-height: 48px; }
+.mf-intake .footer .btn { min-height: 56px; }
 @media (min-width: 1050px) {
     .mf-intake .questionnaires:has(> .section[hidden]) .check-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }

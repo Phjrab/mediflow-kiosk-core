@@ -70,6 +70,12 @@ const go=(page,route)=>page.goto(base+route,{waitUntil:'load'});
     await page.locator('input[value="건조함"]').check();
     await go(page,'/screening');await page.goBack({waitUntil:'load'});assert.equal(await page.locator('#age').inputValue(),'30');
     await page.locator('#submit-button').dblclick();await page.waitForURL('**/capture');assert.equal(posted.length,1);
+    assert.match(await page.evaluate(()=>sessionStorage.getItem('screening_exam_id')),/^synthetic-exam-\d+$/);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('screening_exam_version')),'1');
+    const image=await (await context.request.get(base+'/__fixture/image.png')).body();
+    await page.locator('#upload-image-input').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:image});
+    await page.waitForFunction(()=>!document.querySelector('#btn-go-result').disabled);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('screening_exam_version')),'2');
     const survey=posted[0].survey;
     assert.deepEqual(survey.screening_types,['eye']);assert.equal(survey.screening_version,1);
     assert.deepEqual(survey.symptoms,['건조함']);assert.deepEqual(survey.eye.symptoms,['건조함']);
@@ -176,10 +182,17 @@ const go=(page,route)=>page.goto(base+route,{waitUntil:'load'});
    },{width:390,height:844});
    await test('remaining active routes / dormant mobile / not-configured direct path',async(page,context)=>{
     await context.addInitScript(()=>{sessionStorage.setItem('user_id','synthetic@example.invalid');sessionStorage.setItem('screening_plan','["skin"]');sessionStorage.setItem('screening_active_modality','skin')});
-    for(const route of ['/survey','/training','/screening/capture','/screening/result','/screening/summary','/__fixture/template/m_index','/__fixture/template/m_login_start','/__fixture/template/m_survey','/__fixture/template/m_capture','/__fixture/template/m_result','/__fixture/template/m_report']) {
+    for(const route of ['/survey','/training','/screening/summary','/__fixture/template/m_index','/__fixture/template/m_login_start','/__fixture/template/m_survey','/__fixture/template/m_capture','/__fixture/template/m_result','/__fixture/template/m_report']) {
      await go(page,route);await page.waitForTimeout(550);assert.match(await page.locator('body').innerText(),/MediFlow/);
     }
-    await go(page,'/screening/result');assert.match(await page.locator('body').innerText(),/모델|준비|분석/);
+    for (const route of ['/screening/capture','/screening/result']) {
+     await go(page,route);
+     await page.waitForURL(base+'/screening');
+     const skin = page.locator('[data-modality="skin"]');
+     await skin.waitFor();
+     assert.equal(await skin.isDisabled(),true);
+     assert.match(await skin.innerText(),/모델 미설정/);
+    }
    });
    await test('theme / six languages / keyboard / doubled UI / contrast',async page=>{
     await go(page,'/');
